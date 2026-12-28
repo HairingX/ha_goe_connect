@@ -7,7 +7,16 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import IntEnum
 
-from goe_connect import ChargerError, ChargingPlan, ChargingStatus, Mode, Reading, Reason
+from goe_connect import (
+    DETAILS,
+    ChargerError,
+    ChargingPlan,
+    ChargingStatus,
+    Detail,
+    Kind,
+    Reading,
+    Reason,
+)
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -15,6 +24,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfElectricCurrent,
@@ -25,12 +35,13 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity
+from .entity import GoeEntity, add_those_found, numbered
 
 PARALLEL_UPDATES = 0
 
@@ -90,17 +101,10 @@ STATUS_AND_PLAN = (
         value=_planned(lambda plan: _minutes(plan.charging_time)),
     ),
     GoeSensorDescription(
-        key="ready_by",
-        translation_key="ready_by",
+        key="planned_deadline",
+        translation_key="planned_deadline",
         device_class=SensorDeviceClass.TIMESTAMP,
         value=_planned(lambda plan: plan.deadline),
-    ),
-    GoeSensorDescription(
-        key="mode",
-        translation_key="mode",
-        device_class=SensorDeviceClass.ENUM,
-        options=_slugs(Mode),
-        value=lambda reading: _slug(reading.state.mode),
     ),
     GoeSensorDescription(
         key="reason",
@@ -149,22 +153,6 @@ MEASURED = (
         suggested_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         suggested_display_precision=1,
         value=lambda reading: reading.state.total_energy,
-    ),
-    GoeSensorDescription(
-        key="wanted_energy",
-        translation_key="wanted_energy",
-        device_class=SensorDeviceClass.ENERGY,
-        native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
-        suggested_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        suggested_display_precision=1,
-        value=lambda reading: reading.state.wanted_energy,
-    ),
-    GoeSensorDescription(
-        key="requested_current",
-        translation_key="requested_current",
-        device_class=SensorDeviceClass.CURRENT,
-        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
-        value=lambda reading: reading.state.requested_current,
     ),
     GoeSensorDescription(
         key="allowed_current",
@@ -282,11 +270,86 @@ def _temperature(index: int) -> GoeSensorDescription:
 TEMPERATURES = 6
 """The most temperature sensors a charger is known to have, and some to spare."""
 
+DEVICE_CLASSES: dict[str, SensorDeviceClass] = {
+    UnitOfElectricCurrent.AMPERE: SensorDeviceClass.CURRENT,
+    UnitOfElectricPotential.VOLT: SensorDeviceClass.VOLTAGE,
+    UnitOfEnergy.KILO_WATT_HOUR: SensorDeviceClass.ENERGY,
+    UnitOfFrequency.HERTZ: SensorDeviceClass.FREQUENCY,
+    UnitOfPower.WATT: SensorDeviceClass.POWER,
+    UnitOfTime.SECONDS: SensorDeviceClass.DURATION,
+    UnitOfTime.MILLISECONDS: SensorDeviceClass.DURATION,
+    PERCENTAGE: SensorDeviceClass.POWER_FACTOR,
+}
+"""What a detail measures, by its unit."""
+
+MEASUREMENTS = frozenset({
+    "average_battery_power", "average_grid_power", "average_power", "average_solar_power",
+    "battery_power", "grid_power", "load_balancing_current", "phases_in_use", "power_factor_l1",
+    "power_factor_l2", "power_factor_l3", "power_factor_n", "power_n", "present_price",
+    "solar_power", "voltage_n",
+})
+"""The details that go up and down. The other numbers are limits, or count energy or errors."""
+
+SAME_MOMENT = timedelta(seconds=5)
+"""How far apart two answers can place the same moment, by how long each was on its way."""
+
+def _state_class(detail: Detail) -> SensorStateClass | None:
+    if detail.name in MEASUREMENTS:
+        return SensorStateClass.MEASUREMENT
+    if detail.unit == UnitOfEnergy.KILO_WATT_HOUR:
+        return SensorStateClass.TOTAL_INCREASING
+    return None
+
+
+def _moment(detail: Detail) -> Callable[[Reading], datetime | None]:
+    """When something happened, held still while the charger speaks of the same moment."""
+    shown: datetime | None = None
+
+    def value(reading: Reading) -> datetime | None:
+        nonlocal shown
+        ago = detail.read(reading.values)
+        if ago is None:
+            shown = None
+        else:
+            now = dt_util.utcnow() - timedelta(seconds=float(ago))
+            if shown is None or abs(now - shown) > SAME_MOMENT:
+                shown = now
+        return shown
+
+    return value
+
+
+def _detail(detail: Detail) -> GoeSensorDescription:
+    """One of the charger's less used values."""
+    key, placeholders = numbered(detail.name)
+    device_class = DEVICE_CLASSES.get(detail.unit or "")
+    options = None
+    value: Callable[[Reading], StateType | datetime] = lambda reading: detail.read(reading.values)
+    if detail.kind is Kind.SINCE_START:
+        device_class, value = SensorDeviceClass.TIMESTAMP, _moment(detail)
+    elif detail.kind is Kind.CHOICE:
+        device_class, options = SensorDeviceClass.ENUM, [name for name, _ in detail.choices]
+    return GoeSensorDescription(
+        key=detail.name,
+        translation_key=key,
+        translation_placeholders=placeholders,
+        device_class=device_class,
+        state_class=_state_class(detail),
+        native_unit_of_measurement=detail.unit,
+        options=options,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        exists=lambda reading: detail.exists(reading.values),
+        value=value,
+    )
+
+
 SENSORS = (
     *STATUS_AND_PLAN,
     *MEASURED,
     *(sensor for index in range(3) for sensor in _phase(index)),
     *(_temperature(index) for index in range(TEMPERATURES)),
+    *(_detail(detail) for detail in DETAILS if detail.kind is not Kind.YES_NO),
 )
 
 
@@ -295,19 +358,9 @@ async def async_setup_entry(
     entry: GoeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the sensors this charger has, and later those it turns out to have."""
-    coordinator = entry.runtime_data
-    missing = list(SENSORS)
-
-    @callback
-    def add_found() -> None:
-        found = [each for each in missing if each.exists(coordinator.data)]
-        if found:
-            missing[:] = [each for each in missing if each not in found]
-            async_add_entities(GoeSensor(coordinator, each) for each in found)
-
-    add_found()
-    entry.async_on_unload(coordinator.async_add_listener(add_found))
+    """Add the sensors this charger has."""
+    add_those_found(entry, async_add_entities, SENSORS,
+                    lambda sensor, reading: sensor.exists(reading), GoeSensor)
 
 
 class GoeSensor(GoeEntity, SensorEntity):

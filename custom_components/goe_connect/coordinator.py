@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable
 from datetime import timedelta
 
-from goe_connect import CannotConnectError, Charger, GoeClient, GoeError, Reading
+from goe_connect import (
+    Action,
+    CannotConnectError,
+    Charger,
+    GoeClient,
+    GoeError,
+    NotTakenError,
+    Reading,
+    RefusedError,
+    Setting,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -23,6 +35,29 @@ type GoeConfigEntry = ConfigEntry[GoeCoordinator]
 def new_charger(hass: HomeAssistant, host: str) -> Charger:
     """A charger reached over Home Assistant's own web session."""
     return Charger(GoeClient(async_get_clientsession(hass), host))
+
+
+async def asked(telling: Awaitable[None], host: str) -> None:
+    """Wait for the charger at `host` to do as it is told, with its errors as Home Assistant's."""
+    try:
+        await telling
+    except ValueError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_possible",
+            translation_placeholders={"host": host, "why": str(err)}) from err
+    except GoeError as err:
+        match err:
+            case CannotConnectError():
+                key, why = "cannot_connect", ""
+            case RefusedError():
+                key, why = "refused", str(err)
+            case NotTakenError():
+                key, why = "not_taken", str(err)
+            case _:
+                key, why = "no_values", ""
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key=key,
+            translation_placeholders={"host": host, "why": why}) from err
 
 
 class GoeCoordinator(DataUpdateCoordinator[Reading]):
@@ -62,6 +97,26 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             self._firmware = reading.state.firmware
             self._show_firmware()
         return reading
+
+    async def async_set[T](self, setting: Setting[T], value: T) -> None:
+        """Set the charger, see that it has taken it, and show what it then says."""
+        await self._told(self.charger.set(setting, value))
+
+    async def async_run(self, action: Action) -> None:
+        """Tell the charger to do something, and show what it then says."""
+        await self._told(self.charger.run(action))
+
+    async def async_install(self, version: str) -> None:
+        """Install a firmware, and wait until the charger runs it."""
+        await self._told(self.charger.install(version))
+
+    async def _told(self, telling: Awaitable[None]) -> None:
+        try:
+            await asked(telling, self.charger.host)
+        finally:
+            # Also after an error, as the charger may have changed all the same. Not a requested
+            # refresh, which waits up to 10 seconds after the last one.
+            await self.async_refresh()
 
     def _show_firmware(self) -> None:
         """Show the charger's firmware on its device, once it has one."""

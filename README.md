@@ -3,9 +3,8 @@
 A Home Assistant integration for go-e EV chargers, over the charger's local HTTP API on your own
 network - no cloud.
 
-It tells **waiting for cheaper power** from **done**, and shows when the charger means to charge.
-
-This version only reads the charger: nothing is changed on it.
+It tells **waiting for cheaper power** from **done**, shows when the charger means to charge, and sets
+everything on the charger that its owner can set.
 
 ## Supported chargers
 
@@ -24,6 +23,8 @@ one missing? See [Map the charger](#map-the-charger).
 
 - Show on a dashboard that the car waits for cheaper power, and when it starts.
 - Get a message when the car is done, and not each time the charger pauses.
+- Set how much to charge, and when the car must be ready.
+- Start or stop the charging, or change the current, from an automation.
 - Follow the energy charged on the Energy dashboard: use *Total energy*.
 
 ## Installation
@@ -56,21 +57,74 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 
 ## Entities
 
+### Controls
+
+| Entity | What it sets |
+|---|---|
+| Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
+| Ready by | The time of day the car must be ready, in Daily Trip |
+| Energy to charge | How much to charge by then, in Daily Trip |
+| Energy limit | Stop after this much, in every mode. 0 is no limit |
+| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is in the hundredth part of your currency, such as øre or cent, on the charger's own price without tariffs and tax |
+| Go on below the price limit | Charge more than *Energy to charge* when power is cheap |
+| Charging current | 6 A up to the highest the charger is made for and set to allow |
+| Phases | One, three, or as the charger finds best |
+| Start or stop by hand | Overrules the mode. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
+| Cable lock | When the cable is locked to the charger |
+| Firmware | Installs the newest finished firmware. A beta is not proposed; ask for it with the action `update.install` and its version |
+
+### Sensors
+
 | Entity | What it shows |
 |---|---|
 | Status | Not connected, Waiting for the car, Charging, Waiting for cheaper power, Waiting for a price below the limit, Waiting for the scheduler, Activation required, Paused, Done, Held back or Error |
 | Planned start, Planned end | The hours the charger has chosen itself |
 | Planned charging time | How long it means to charge |
-| Ready by | When the charge must be finished |
-| Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
+| Planned deadline | The next time the car must be ready |
 | Reason | Why the charger gives power, or does not, in its own words |
 | Car, Charging, Problem | Whether a car is connected, is charging, and whether the charger reports a fault |
 | Power, Total energy, Energy since connected | What it measures |
-| Energy to charge, Charging current | What it is set to |
 | Temperature 1, 2, … | The charger's own temperature sensors |
 
-Disabled until you enable them: power, voltage and current per phase, grid frequency, allowed
-current, the cable's limit, signal strength, restarts and *Offers power*.
+### Disabled until you enable them
+
+Most owners need none of these, so they are there but disabled. Open the device, choose the
+disabled entities, and enable what you want; Home Assistant remembers it. What your charger does
+not have, is not there at all.
+
+| Group | What |
+|---|---|
+| Solar panels and home battery | *Solar surplus*, *Zero feed-in*, start power, grid target and the other limits; the power and energy from the sun, the battery and the grid |
+| Scheduler | For weekdays, Saturday and Sunday: what it does, and two times from and to |
+| Cards | Name, learn, delete and reset the energy of each of ten cards |
+| Load balancing | On and off, type, limits, priority, fallback current and how the phases are wired |
+| MQTT, Modbus, OCPP, cloud | On and off, how they behave, and whether they are connected |
+| The charger itself | Name, light and its colours, button, access, time zone, clock, restart |
+| Limits and pauses | The highest and lowest current, shortest charging time and pause, delays, phase switching |
+| Measurements | Voltage, current, power and power factor per phase, frequency, prices, signal strength |
+| For the electrician | The ground check and the limits of the grid. They can only be read |
+
+*Highest current that can be set* protects your installation. Never set it higher than what your
+electrician allows.
+
+### Servers and groups
+
+The MQTT server, the OCPP server and the load balancing group can hold passwords. They are set under
+Settings > Devices & services > go-e Connect > **Configure > Servers and groups**: Home Assistant
+keeps what entities and actions are set to, and it does not keep this.
+
+### Solar panels
+
+The charger can charge with surplus solar power without go-e's own controller when it is told the
+house's power. Enable *Solar surplus* and switch it on, and call the action `goe_connect.send_power`
+about every 5 seconds; the charger forgets the numbers after about 10.
+
+| Field | What |
+|---|---|
+| `grid` | W from the grid, below 0 when power is fed in. Required |
+| `solar` | W from the panels |
+| `battery` | W from the home battery, below 0 while it charges |
+| `config_entry_id` | Which charger, when you have more than one |
 
 ### The plan
 
@@ -108,6 +162,23 @@ actions:
         The car is done: {{ states('sensor.charger_energy_since_connected', with_unit=true) }}
 ```
 
+Stop the charging while the oven is on, and let the charger decide again afterwards:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: switch.oven
+    to:
+      - "on"
+      - "off"
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.charger_start_or_stop_by_hand
+    data:
+      option: "{{ 'off' if trigger.to_state.state == 'on' else 'neutral' }}"
+```
+
 ## Map the charger
 
 A charger has several hundred values, and only some of them are understood. You can help:
@@ -135,11 +206,23 @@ and its whole numbers are kept. Look the file through before you share it all th
 ## How the data is updated
 
 The charger is asked every 10 seconds for the values the entities use. If it does not answer, all
-entities are unavailable until it does: an old value is never shown as the present one.
+entities are unavailable until it does: an old value is never shown as the present one. What seldom
+changes, such as the settings, is read every half minute.
+
+When you set something, the value is sent to the charger and read back, and the entity shows what the
+charger then has. If the charger refuses or does not change within 5 seconds, you get an error.
 
 ## Known limitations
 
-- Nothing can be changed on the charger from this integration.
+- These cannot be set, and why:
+  - The ground check and the limits of the grid: the first protects lives, and the others are set by
+    law. They are for the electrician.
+  - The Wi-Fi networks, the hotspot's password and the local HTTP API: one mistake, and Home
+    Assistant can no longer reach the charger.
+  - A price list of your own and certificates: they do not fit in the requests the charger takes.
+  - The new scheduler of firmware 60 and later: go-e has not described it. *Ready by*, the prices
+    and everything else are not affected.
+- Installing firmware is made after go-e's own description and has not been tried on a real charger.
 - If Home Assistant restarts, or the settings are changed, while a full car is still connected, and the charger waits for its next
   hour, the status is *Waiting for cheaper power* until the charger offers power again.
 - When the car stops within a minute after it was offered power, *Done* comes when that minute is

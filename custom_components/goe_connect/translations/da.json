@@ -46,7 +46,8 @@
         "title": "go-e Connect",
         "menu_options": {
           "settings": "Indstillinger",
-          "map": "Kortlæg laderen"
+          "map": "Kortlæg laderen",
+          "connection": "Servere og grupper"
         }
       },
       "settings": {
@@ -111,14 +112,38 @@
         "data_description": {
           "comment": "Noget, vi bør vide, men ingen navne eller adgangskoder. Feltet må gerne være tomt."
         }
+      },
+      "connection": {
+        "title": "Servere og grupper",
+        "description": "Kun det, du udfylder, bliver ændret. Det sendes til laderen og gemmes ikke i Home Assistant, fordi det kan indeholde adgangskoder. Derfor vises det heller ikke, hvad laderen har nu.",
+        "data": {
+          "mqtt_server": "MQTT-server",
+          "mqtt_topic": "MQTT-emne",
+          "mqtt_discovery_topic": "MQTT-emne, hvor laderen melder sig til Home Assistant",
+          "ocpp_server": "OCPP-server",
+          "ocpp_card": "OCPP-kortnummer",
+          "load_balancing_group": "Gruppe til lastfordeling",
+          "own_topics": "Gå tilbage til laderens egne MQTT-emner"
+        },
+        "data_description": {
+          "mqtt_server": "Med bruger og adgangskode, for eksempel mqtt://bruger:kode@192.0.2.20:1883. Skriv @ i en adgangskode som %40.",
+          "ocpp_server": "For eksempel wss://example.com/charger.",
+          "ocpp_card": "Sendes, når opladningen starter uden kort.",
+          "load_balancing_group": "Den samme for alle ladere, der deler strømmen."
+        }
       }
     },
     "error": {
-      "cannot_connect": "Laderen svarede ikke. Prøv igen."
+      "cannot_connect": "Laderen svarede ikke. Prøv igen.",
+      "nothing_to_set": "Udfyld mindst ét felt.",
+      "wrong_form": "Det har ikke den rigtige form.",
+      "refused": "Laderen sagde nej.",
+      "not_taken": "Laderen sagde ja, men ændrede sig ikke."
     },
     "abort": {
       "cannot_connect": "Laderen svarede ikke. Prøv igen senere.",
-      "mapping_saved": "Tak. Det, du har fundet, ligger i laderens diagnosefil. Hent den under de tre prikker på integrationens side, og vedhæft den til en mapping report på GitHub."
+      "mapping_saved": "Tak. Det, du har fundet, ligger i laderens diagnosefil. Hent den under de tre prikker på integrationens side, og vedhæft den til en mapping report på GitHub.",
+      "connection_set": "Laderen har fået det."
     }
   },
   "entity": {
@@ -128,6 +153,63 @@
       },
       "offers_power": {
         "name": "Tilbyder strøm"
+      },
+      "adapter": {
+        "name": "Adapter"
+      },
+      "one_phase": {
+        "name": "Kun én fase"
+      },
+      "digital_input_active": {
+        "name": "Digital indgang aktiv"
+      },
+      "test_charging": {
+        "name": "Prøveladning"
+      },
+      "test_charging_done": {
+        "name": "Prøveladning færdig"
+      },
+      "mqtt_started": {
+        "name": "MQTT startet"
+      },
+      "mqtt_connected": {
+        "name": "MQTT forbundet"
+      },
+      "ocpp_started": {
+        "name": "OCPP startet"
+      },
+      "ocpp_connected": {
+        "name": "OCPP forbundet"
+      },
+      "ocpp_accepted": {
+        "name": "OCPP godkendt"
+      },
+      "grid_protected": {
+        "name": "Netindstillinger beskyttet"
+      },
+      "input_protected": {
+        "name": "Digital indgang beskyttet"
+      },
+      "under_frequency_control": {
+        "name": "Underfrekvensstyring"
+      },
+      "under_voltage_control": {
+        "name": "Underspændingsstyring"
+      },
+      "slow_start": {
+        "name": "Blød start"
+      },
+      "failsafe": {
+        "name": "Sikkerhedsgrænse"
+      },
+      "phase_after_contactor": {
+        "name": "{number} efter kontaktoren"
+      },
+      "phase_before_contactor": {
+        "name": "{number} før kontaktoren"
+      },
+      "ground_check_off": {
+        "name": "Jordkontrol slået fra"
       }
     },
     "sensor": {
@@ -155,17 +237,6 @@
       },
       "planned_charging_time": {
         "name": "Planlagt ladetid"
-      },
-      "ready_by": {
-        "name": "Klar til"
-      },
-      "mode": {
-        "name": "Lademåde",
-        "state": {
-          "default": "Basic (med det samme)",
-          "price": "Eco (under en pris)",
-          "ready_by": "Daily Trip (klar til et tidspunkt)"
-        }
       },
       "reason": {
         "name": "Årsag",
@@ -242,12 +313,6 @@
       "total_energy": {
         "name": "Energi i alt"
       },
-      "wanted_energy": {
-        "name": "Energi, der skal lades"
-      },
-      "requested_current": {
-        "name": "Ladestrøm"
-      },
       "allowed_current": {
         "name": "Tilladt strøm"
       },
@@ -268,6 +333,729 @@
       },
       "temperature": {
         "name": "Temperatur {number}"
+      },
+      "planned_deadline": {
+        "name": "Planens frist"
+      },
+      "temperature_current_limit": {
+        "name": "Strømgrænse efter temperatur"
+      },
+      "load_balancing_current": {
+        "name": "Lastfordeling: tildelt strøm"
+      },
+      "highest_power": {
+        "name": "Højeste målte effekt"
+      },
+      "average_power": {
+        "name": "Gennemsnitlig effekt"
+      },
+      "grid_power": {
+        "name": "Effekt fra nettet"
+      },
+      "solar_power": {
+        "name": "Solcellernes effekt"
+      },
+      "battery_power": {
+        "name": "Husbatteriets effekt"
+      },
+      "average_grid_power": {
+        "name": "Gennemsnitlig effekt fra nettet"
+      },
+      "average_solar_power": {
+        "name": "Solcellernes gennemsnitlige effekt"
+      },
+      "average_battery_power": {
+        "name": "Husbatteriets gennemsnitlige effekt"
+      },
+      "phases_in_use": {
+        "name": "Faser i brug"
+      },
+      "activated_by": {
+        "name": "Aktiveret af kort nummer"
+      },
+      "last_card": {
+        "name": "Seneste kort nummer"
+      },
+      "wifi_errors": {
+        "name": "Wi-Fi-fejl"
+      },
+      "session_solar_energy": {
+        "name": "Solstrøm siden tilslutning"
+      },
+      "session_battery_energy": {
+        "name": "Husbatteri siden tilslutning"
+      },
+      "session_grid_energy": {
+        "name": "Netstrøm siden tilslutning"
+      },
+      "session_other_energy": {
+        "name": "Anden strøm siden tilslutning"
+      },
+      "present_price": {
+        "name": "Aktuel pris"
+      },
+      "voltage_n": {
+        "name": "Spænding N"
+      },
+      "power_n": {
+        "name": "Effekt N"
+      },
+      "power_factor": {
+        "name": "Effektfaktor {number}"
+      },
+      "card_energy": {
+        "name": "Kort {number} energi"
+      },
+      "charging_started": {
+        "name": "Opladning startet"
+      },
+      "charging_stopped": {
+        "name": "Opladning stoppet"
+      },
+      "car_arrived": {
+        "name": "Bilens seneste tilstandsskift"
+      },
+      "reason_changed": {
+        "name": "Årsag sidst ændret"
+      },
+      "button_pressed": {
+        "name": "Knap sidst trykket"
+      },
+      "phase_switched": {
+        "name": "Faser sidst skiftet"
+      },
+      "card_read": {
+        "name": "Kort sidst læst"
+      },
+      "wifi_failed": {
+        "name": "Wi-Fi sidst fejlet"
+      },
+      "cloud_failed": {
+        "name": "Skyen sidst fejlet"
+      },
+      "failsafe_current": {
+        "name": "Sikkerhedsstrøm"
+      },
+      "reconnection_highest_frequency": {
+        "name": "Genindkobling: højeste frekvens"
+      },
+      "reconnection_lowest_frequency": {
+        "name": "Genindkobling: laveste frekvens"
+      },
+      "under_frequency_start": {
+        "name": "Underfrekvens: start"
+      },
+      "under_frequency_stop": {
+        "name": "Underfrekvens: stop"
+      },
+      "reconnection_highest_voltage": {
+        "name": "Genindkobling: højeste spænding"
+      },
+      "reconnection_lowest_voltage": {
+        "name": "Genindkobling: laveste spænding"
+      },
+      "under_voltage_threshold": {
+        "name": "Underspænding: grænse"
+      },
+      "reconnection_time": {
+        "name": "Genindkobling: ventetid"
+      },
+      "under_voltage_time": {
+        "name": "Underspænding: tid"
+      },
+      "slow_start_rate": {
+        "name": "Blød start: hastighed"
+      },
+      "cable_state": {
+        "name": "Kabel",
+        "state": {
+          "unknown": "Ukendt",
+          "unlocked": "Låst op",
+          "unlock_failed": "Kunne ikke låse op",
+          "locked": "Låst",
+          "lock_failed": "Kunne ikke låse",
+          "power_out": "Låst op ved strømafbrydelse"
+        }
+      },
+      "lock_problem": {
+        "name": "Problem med låsen",
+        "state": {
+          "none": "Intet",
+          "locking": "Ved låsning",
+          "unlocking": "Ved oplåsning"
+        }
+      },
+      "lock_in_use": {
+        "name": "Kabellås i brug",
+        "state": {
+          "normal": "Låst, til bilen er koblet fra",
+          "automatic": "Låst, til opladningen er slut",
+          "always": "Altid låst",
+          "forced_open": "Tvunget åben"
+        }
+      },
+      "wifi": {
+        "name": "Wi-Fi",
+        "state": {
+          "idle": "Inaktiv",
+          "not_found": "Netværk ikke fundet",
+          "searched": "Søgning færdig",
+          "connected": "Forbundet",
+          "failed": "Kunne ikke forbinde",
+          "lost": "Forbindelse mistet",
+          "disconnected": "Afbrudt",
+          "connecting": "Forbinder",
+          "disconnecting": "Afbryder",
+          "no_module": "Intet Wi-Fi-modul"
+        }
+      },
+      "solar_phase_wish": {
+        "name": "Solstrøm: ønskede faser",
+        "state": {
+          "three": "Tre",
+          "wish_one": "Ønsker én",
+          "wish_three": "Ønsker tre"
+        }
+      },
+      "ocpp_status": {
+        "name": "OCPP: status",
+        "state": {
+          "available": "Ledig",
+          "preparing": "Gør klar",
+          "charging": "Lader",
+          "suspended_by_charger": "Sat på pause af laderen",
+          "suspended_by_car": "Sat på pause af bilen",
+          "finishing": "Afslutter",
+          "reserved": "Reserveret",
+          "unavailable": "Ude af drift",
+          "faulted": "Fejl"
+        }
+      },
+      "under_frequency_mode": {
+        "name": "Underfrekvens: metode",
+        "state": {
+          "nominal": "Nominel effekt",
+          "actual": "Aktuel effekt"
+        }
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
+      }
+    },
+    "number": {
+      "energy_to_charge": {
+        "name": "Energi, der skal lades"
+      },
+      "energy_limit": {
+        "name": "Energigrænse"
+      },
+      "price_limit": {
+        "name": "Prisgrænse"
+      },
+      "car_consumption": {
+        "name": "Bilens forbrug"
+      },
+      "led_brightness": {
+        "name": "Lysstyrke"
+      },
+      "load_balancing_priority": {
+        "name": "Lastfordeling: prioritet"
+      },
+      "phase_mapping": {
+        "name": "Fase {number} er forbundet til"
+      },
+      "price_area": {
+        "name": "Prisområdets nummer"
+      },
+      "modbus_port": {
+        "name": "Modbus-port"
+      },
+      "charging_current": {
+        "name": "Ladestrøm"
+      },
+      "max_current": {
+        "name": "Højeste strøm, der kan indstilles"
+      },
+      "min_current": {
+        "name": "Laveste ladestrøm"
+      },
+      "temporary_current": {
+        "name": "Midlertidig strømgrænse"
+      },
+      "button_current": {
+        "name": "Knappens trin {number}"
+      },
+      "adapter_limit_1_phase": {
+        "name": "Adapterens grænse på én fase"
+      },
+      "adapter_limit_3_phase": {
+        "name": "Adapterens grænse på tre faser"
+      },
+      "load_balancing_fallback": {
+        "name": "Lastfordeling: reservestrøm"
+      },
+      "load_balancing_static_limit": {
+        "name": "Lastfordeling: fast grænse"
+      },
+      "load_balancing_dynamic_limit": {
+        "name": "Lastfordeling: dynamisk grænse"
+      },
+      "ocpp_fallback_current": {
+        "name": "OCPP: reservestrøm"
+      },
+      "min_charging_time": {
+        "name": "Korteste ladetid"
+      },
+      "min_pause": {
+        "name": "Korteste pause"
+      },
+      "min_charging_interval": {
+        "name": "Korteste ladeinterval"
+      },
+      "phase_switch_interval": {
+        "name": "Korteste tid mellem faseskift"
+      },
+      "phase_switch_wish_time": {
+        "name": "Ventetid før et faseskift"
+      },
+      "phase_switch_pause": {
+        "name": "Pause under et faseskift"
+      },
+      "simulated_unplugging_time": {
+        "name": "Varighed af simuleret frakobling"
+      },
+      "energy_mix_afterglow": {
+        "name": "Energimiks vist efter frakobling"
+      },
+      "delay_scheduler_start": {
+        "name": "Ladetimer: tilfældig forsinket start"
+      },
+      "delay_scheduler_stop": {
+        "name": "Ladetimer: tilfældigt forsinket stop"
+      },
+      "delay_price_start": {
+        "name": "Billig strøm: tilfældig forsinket start"
+      },
+      "delay_price_stop": {
+        "name": "Billig strøm: tilfældigt forsinket stop"
+      },
+      "delay_after_outage": {
+        "name": "Tilfældig forsinkelse efter strømafbrydelse"
+      },
+      "delay_after_plugging": {
+        "name": "Tilfældig forsinkelse efter tilslutning"
+      },
+      "activation_timeout": {
+        "name": "Tidsgrænse for aktivering"
+      },
+      "ocpp_heartbeat": {
+        "name": "OCPP: tid mellem livstegn"
+      },
+      "ocpp_meter_interval": {
+        "name": "OCPP: tid mellem målinger"
+      },
+      "ocpp_clock_interval": {
+        "name": "OCPP: tid mellem målinger efter uret"
+      },
+      "time_zone_offset": {
+        "name": "Tidszonens forskydning"
+      },
+      "solar_start_power": {
+        "name": "Solstrøm: effekt ved start"
+      },
+      "solar_grid_target": {
+        "name": "Solstrøm: ønsket effekt fra nettet"
+      },
+      "solar_battery_priority": {
+        "name": "Solstrøm: batteriets fortrin"
+      },
+      "solar_stop_hysteresis": {
+        "name": "Solstrøm: margen før stop"
+      },
+      "solar_phase_hysteresis": {
+        "name": "Solstrøm: margen før faseskift"
+      },
+      "solar_three_phase_level": {
+        "name": "Solstrøm: effekt til tre faser"
+      },
+      "zero_feed_in_offset": {
+        "name": "Nul levering til nettet: forskydning"
+      }
+    },
+    "switch": {
+      "flexible_prices": {
+        "name": "Fleksible priser"
+      },
+      "cheap_top_up": {
+        "name": "Fortsæt under prisgrænsen"
+      },
+      "solar_surplus": {
+        "name": "Overskud af solstrøm"
+      },
+      "zero_feed_in": {
+        "name": "Nul levering til nettet"
+      },
+      "clear_solar_data": {
+        "name": "Glem soldata efter et udfald"
+      },
+      "charge_pause_allowed": {
+        "name": "Pause tilladt"
+      },
+      "simulate_unplugging": {
+        "name": "Simulér frakobling"
+      },
+      "always_simulate_unplugging": {
+        "name": "Simulér altid frakobling"
+      },
+      "unlock_at_power_outage": {
+        "name": "Lås op ved strømafbrydelse"
+      },
+      "led_energy_saving": {
+        "name": "Lyset slukker af sig selv"
+      },
+      "load_balancing": {
+        "name": "Lastfordeling"
+      },
+      "load_balancing_protected": {
+        "name": "Lastfordeling beskyttet"
+      },
+      "cloud": {
+        "name": "go-e's sky"
+      },
+      "hotspot_off_with_cloud": {
+        "name": "Hotspot fra, når skyen er forbundet"
+      },
+      "internet_time": {
+        "name": "Tid fra internettet"
+      },
+      "energy_set_in_kwh": {
+        "name": "Energi angives i kWh"
+      },
+      "digital_input": {
+        "name": "Digital indgang"
+      },
+      "digital_input_inverted": {
+        "name": "Digital indgang omvendt"
+      },
+      "tamper_protection": {
+        "name": "Sabotagebeskyttelse"
+      },
+      "send_card_numbers": {
+        "name": "Send kortnumre"
+      },
+      "mqtt": {
+        "name": "MQTT"
+      },
+      "mqtt_skip_verification": {
+        "name": "MQTT: spring certifikatkontrol over"
+      },
+      "mqtt_skip_name_check": {
+        "name": "MQTT: spring kontrol af servernavn over"
+      },
+      "mqtt_known_authorities": {
+        "name": "MQTT: brug kendte udstedere"
+      },
+      "mqtt_read_only": {
+        "name": "MQTT: kun læsning"
+      },
+      "mqtt_discovery": {
+        "name": "MQTT: meld til Home Assistant"
+      },
+      "modbus": {
+        "name": "Modbus"
+      },
+      "modbus_swap_bytes": {
+        "name": "Modbus: byt om på bytes"
+      },
+      "modbus_swap_registers": {
+        "name": "Modbus: byt om på registre"
+      },
+      "ocpp": {
+        "name": "OCPP"
+      },
+      "ocpp_skip_verification": {
+        "name": "OCPP: spring certifikatkontrol over"
+      },
+      "ocpp_skip_name_check": {
+        "name": "OCPP: spring kontrol af servernavn over"
+      },
+      "ocpp_known_authorities": {
+        "name": "OCPP: brug kendte udstedere"
+      },
+      "ocpp_rotate_phases": {
+        "name": "OCPP: ombyt faser"
+      },
+      "ocpp_local_list": {
+        "name": "OCPP: lokal kortliste"
+      },
+      "ocpp_authorize_offline": {
+        "name": "OCPP: godkend uden forbindelse"
+      },
+      "ocpp_unknown_offline": {
+        "name": "OCPP: tillad ukendte kort uden forbindelse"
+      },
+      "ocpp_same_card_stops": {
+        "name": "OCPP: samme kort skal stoppe"
+      },
+      "ocpp_stop_at_restart": {
+        "name": "OCPP: stop ved genstart"
+      },
+      "ocpp_remote_log": {
+        "name": "OCPP: fjernlog"
+      },
+      "old_http_api": {
+        "name": "Gammelt HTTP-API (v1)"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Lademåde",
+        "state": {
+          "default": "Basic (med det samme)",
+          "price": "Eco (under en pris)",
+          "ready_by": "Daily Trip (klar til et tidspunkt)"
+        }
+      },
+      "force": {
+        "name": "Start eller stop manuelt",
+        "state": {
+          "neutral": "Ingen af delene",
+          "off": "Stoppet",
+          "on": "Startet"
+        }
+      },
+      "phases": {
+        "name": "Faser",
+        "state": {
+          "automatic": "Automatisk",
+          "one": "Én",
+          "three": "Tre"
+        }
+      },
+      "cable_lock": {
+        "name": "Kabellås",
+        "state": {
+          "until_car_unplugged": "Låst, til bilen er koblet fra",
+          "until_charged": "Låst, til opladningen er slut",
+          "always": "Altid låst"
+        }
+      },
+      "access": {
+        "name": "Adgang",
+        "state": {
+          "open": "Åben",
+          "card_or_app": "Kort eller app",
+          "evcms": "Ladenetværk"
+        }
+      },
+      "button_changes_current": {
+        "name": "Knappen skifter strøm",
+        "state": {
+          "always_locked": "Altid låst",
+          "locked_with_car": "Låst, når en bil er tilsluttet",
+          "locked_while_charging": "Låst under opladning",
+          "never_locked": "Aldrig låst"
+        }
+      },
+      "button_starts_charging": {
+        "name": "Knappen starter og stopper",
+        "state": {
+          "always_locked": "Altid låst",
+          "locked_with_car": "Låst, når en bil er tilsluttet",
+          "locked_while_charging": "Låst under opladning",
+          "never_locked": "Aldrig låst"
+        }
+      },
+      "button_resets_hotspot": {
+        "name": "Knappen nulstiller hotspottet",
+        "state": {
+          "always_locked": "Altid låst",
+          "locked_with_car": "Låst, når en bil er tilsluttet",
+          "locked_while_charging": "Låst under opladning",
+          "never_locked": "Aldrig låst"
+        }
+      },
+      "solar_rounding": {
+        "name": "Solstrøm: afrunding",
+        "state": {
+          "prefer_from_grid": "Tag hellere fra nettet",
+          "default": "Standard",
+          "prefer_to_grid": "Giv hellere til nettet"
+        }
+      },
+      "load_balancing_type": {
+        "name": "Lastfordeling: type",
+        "state": {
+          "static": "Fast",
+          "dynamic": "Dynamisk"
+        }
+      },
+      "summer_time": {
+        "name": "Sommertid",
+        "state": {
+          "none": "Ingen",
+          "european": "Europæisk",
+          "us": "Amerikansk",
+          "australian": "Australsk"
+        }
+      },
+      "ocpp_meter_values": {
+        "name": "OCPP: send målinger",
+        "state": {
+          "with_transaction": "Under en transaktion",
+          "while_charging": "Under opladning"
+        }
+      },
+      "iso_15118": {
+        "name": "ISO 15118",
+        "state": {
+          "off": "Fra",
+          "optional": "Valgfri",
+          "forced": "Påkrævet"
+        }
+      },
+      "schedule_weekdays": {
+        "name": "Ladetimer hverdage",
+        "state": {
+          "off": "Fra",
+          "allow": "Lad i tidsrummene",
+          "block": "Lad ikke i tidsrummene",
+          "allow_from_grid": "Lad fra nettet i tidsrummene",
+          "block_from_grid": "Lad ikke fra nettet i tidsrummene"
+        }
+      },
+      "schedule_saturday": {
+        "name": "Ladetimer lørdag",
+        "state": {
+          "off": "Fra",
+          "allow": "Lad i tidsrummene",
+          "block": "Lad ikke i tidsrummene",
+          "allow_from_grid": "Lad fra nettet i tidsrummene",
+          "block_from_grid": "Lad ikke fra nettet i tidsrummene"
+        }
+      },
+      "schedule_sunday": {
+        "name": "Ladetimer søndag",
+        "state": {
+          "off": "Fra",
+          "allow": "Lad i tidsrummene",
+          "block": "Lad ikke i tidsrummene",
+          "allow_from_grid": "Lad fra nettet i tidsrummene",
+          "block_from_grid": "Lad ikke fra nettet i tidsrummene"
+        }
+      }
+    },
+    "time": {
+      "ready_by": {
+        "name": "Klar til"
+      },
+      "schedule_weekdays_1_begin": {
+        "name": "Ladetimer hverdage 1 fra"
+      },
+      "schedule_weekdays_1_end": {
+        "name": "Ladetimer hverdage 1 til"
+      },
+      "schedule_weekdays_2_begin": {
+        "name": "Ladetimer hverdage 2 fra"
+      },
+      "schedule_weekdays_2_end": {
+        "name": "Ladetimer hverdage 2 til"
+      },
+      "schedule_saturday_1_begin": {
+        "name": "Ladetimer lørdag 1 fra"
+      },
+      "schedule_saturday_1_end": {
+        "name": "Ladetimer lørdag 1 til"
+      },
+      "schedule_saturday_2_begin": {
+        "name": "Ladetimer lørdag 2 fra"
+      },
+      "schedule_saturday_2_end": {
+        "name": "Ladetimer lørdag 2 til"
+      },
+      "schedule_sunday_1_begin": {
+        "name": "Ladetimer søndag 1 fra"
+      },
+      "schedule_sunday_1_end": {
+        "name": "Ladetimer søndag 1 til"
+      },
+      "schedule_sunday_2_begin": {
+        "name": "Ladetimer søndag 2 fra"
+      },
+      "schedule_sunday_2_end": {
+        "name": "Ladetimer søndag 2 til"
+      }
+    },
+    "text": {
+      "name": {
+        "name": "Laderens navn"
+      },
+      "car_type": {
+        "name": "Bil"
+      },
+      "time_zone_name": {
+        "name": "Tidszonens navn"
+      },
+      "ocpp_tariff_text": {
+        "name": "OCPP: tariftekst"
+      },
+      "card_name": {
+        "name": "Kort {number} navn"
+      },
+      "colour_idle": {
+        "name": "Lys uden bil"
+      },
+      "colour_waiting": {
+        "name": "Lys, mens den venter på bilen"
+      },
+      "colour_charging": {
+        "name": "Lys under opladning"
+      },
+      "colour_finished": {
+        "name": "Lys, når den er færdig"
+      }
+    },
+    "button": {
+      "activate": {
+        "name": "Aktivér opladning"
+      },
+      "end_pause": {
+        "name": "Afslut pausen"
+      },
+      "end_delay_scheduler_start": {
+        "name": "Afslut forsinkelsen af ladetimerens start"
+      },
+      "end_delay_scheduler_stop": {
+        "name": "Afslut forsinkelsen af ladetimerens stop"
+      },
+      "end_delay_price_start": {
+        "name": "Afslut forsinkelsen af billig start"
+      },
+      "end_delay_price_stop": {
+        "name": "Afslut forsinkelsen af billigt stop"
+      },
+      "end_delay_after_outage": {
+        "name": "Afslut forsinkelsen efter strømafbrydelse"
+      },
+      "end_delay_after_plugging": {
+        "name": "Afslut forsinkelsen efter tilslutning"
+      },
+      "set_clock": {
+        "name": "Stil uret"
+      },
+      "card_learn": {
+        "name": "Lær det sidst læste kort som kort {number}"
+      },
+      "card_delete": {
+        "name": "Slet kort {number}"
+      },
+      "card_reset_energy": {
+        "name": "Nulstil kort {number} energi"
+      },
+      "restart": {
+        "name": "Genstart laderen"
       }
     }
   },
@@ -280,6 +1068,39 @@
     },
     "other_charger": {
       "message": "Det er en anden lader, der svarer på {host}. Skift adressen på denne."
+    },
+    "not_possible": {
+      "message": "Laderen kan ikke indstilles til det. {why}"
+    },
+    "refused": {
+      "message": "Laderen sagde nej: {why}"
+    },
+    "not_taken": {
+      "message": "Laderen sagde ja, men ændrede sig ikke. {why}"
+    }
+  },
+  "services": {
+    "send_power": {
+      "name": "Send husets effekt",
+      "description": "Fortæller laderen husets effekt lige nu, så den kan lade med overskud af solstrøm. Send den cirka hvert 5. sekund. Laderen glemmer den efter cirka 10.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lader",
+          "description": "Kun nødvendig med mere end én lader."
+        },
+        "grid": {
+          "name": "Fra nettet",
+          "description": "Under 0, når der leveres strøm til nettet."
+        },
+        "solar": {
+          "name": "Fra solcellerne",
+          "description": "Det, solcellerne laver nu."
+        },
+        "battery": {
+          "name": "Fra husbatteriet",
+          "description": "Under 0, mens det lader."
+        }
+      }
     }
   }
 }

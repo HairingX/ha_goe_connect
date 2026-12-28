@@ -1,0 +1,23 @@
+send_power:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: goe_connect
+    grid:
+      required: true
+      selector:
+        number:
+          min: -100000
+          max: 100000
+          mode: box
+          unit_of_measurement: W
+    solar:
+      selector: &watts
+        number:
+          min: -100000
+          max: 100000
+          mode: box
+          unit_of_measurement: W
+    battery:
+      selector: *watts

@@ -2,15 +2,57 @@
 
 from __future__ import annotations
 
+import re
 from abc import abstractmethod
+from collections.abc import Callable, Iterable
 
 from goe_connect import Reading
+from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN, MANUFACTURER
-from .coordinator import GoeCoordinator
+from .coordinator import GoeConfigEntry, GoeCoordinator
+
+
+NUMBERED = re.compile(r"(card|phase|phase_mapping|power_factor|button_current)_(\d+|l\d|n)(_\w+)?")
+
+
+def numbered(name: str) -> tuple[str, dict[str, str]]:
+    """The translation key of one of several alike, and which of them it is."""
+    if (found := NUMBERED.fullmatch(name)) is None:
+        return name, {}
+    return f"{found[1]}{found[3] or ''}", {"number": found[2].upper()}
+
+
+def setting_category(everyday: bool) -> EntityCategory | None:
+    """Where a setting is shown: with the controls when most owners use it."""
+    return None if everyday else EntityCategory.CONFIG
+
+
+def add_those_found[D](
+    entry: GoeConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    described: Iterable[D],
+    exists: Callable[[D, Reading], bool],
+    create: Callable[[GoeCoordinator, D], Entity],
+) -> None:
+    """Add an entity for each of `described` the charger has, and later for those it turns out to
+    have, as after an update of its firmware."""
+    coordinator = entry.runtime_data
+    missing = list(described)
+
+    @callback
+    def add_found() -> None:
+        found = [each for each in missing if exists(each, coordinator.data)]
+        if found:
+            missing[:] = [each for each in missing if each not in found]
+            async_add_entities(create(coordinator, each) for each in found)
+
+    add_found()
+    entry.async_on_unload(coordinator.async_add_listener(add_found))
 
 
 class GoeEntity(Entity):

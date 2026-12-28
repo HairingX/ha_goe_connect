@@ -229,6 +229,45 @@ async def test_the_reading_interval_is_set(hass: HomeAssistant, loaded: MockConf
     assert loaded.runtime_data.update_interval.total_seconds() == 30
 
 
+async def test_the_servers_are_sent_and_kept_nowhere(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    form = await _options(hass, loaded, "connection")
+    end = await _answer(hass, form, {
+        "mqtt_server": "mqtt://me:hidden@192.0.2.1:1883", "own_topics": True})
+    assert (end["type"], end["reason"]) == (FlowResultType.ABORT, "connection_set")
+    assert charger.was_set == [
+        ("mcu", "mqtt://me:hidden@192.0.2.1:1883"), ("mtp", None), ("mht", None)]
+    assert loaded.options == {}
+    assert not any("hidden" in str(shown.as_dict()) for shown in hass.states.async_all())
+
+
+async def test_an_empty_form_sets_nothing(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    form = await _options(hass, loaded, "connection")
+    again = await _answer(hass, form, {})
+    assert again["errors"] == {"base": "nothing_to_set"}
+    assert charger.was_set == []
+
+
+async def test_a_server_that_goes_wrong_is_told_at_its_field(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("goe_connect._charger.TAKES", 0.0)
+    charger.refuses["ocppu"] = "no"
+    charger.ignores.add("ocppd")
+    form = await _options(hass, loaded, "connection")
+    again = await _answer(hass, form, {
+        "mqtt_server": "not an address", "ocpp_server": "wss://example.com/x", "ocpp_card": "1"})
+    assert again["errors"] == {
+        "mqtt_server": "wrong_form", "ocpp_server": "refused", "ocpp_card": "not_taken"}
+    await charger.stop()
+    lost = await _answer(hass, again, {"ocpp_card": "1"})
+    assert lost["errors"] == {"base": "cannot_connect"}
+
+
 async def test_a_value_the_app_shows_is_written_down(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
 ) -> None:

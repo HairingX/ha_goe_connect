@@ -1,11 +1,9 @@
 rules:
   # Bronze
-  action-setup:
-    status: exempt
-    comment: The integration has no actions.
+  action-setup: done
   appropriate-polling:
     status: done
-    comment: The charger is read every 10 seconds, 5 to 300 as an option. Only the values that are used are asked for, as go-e advises.
+    comment: The charger is read every 10 seconds, 5 to 300 as an option. Only the values that are used are asked for, as go-e advises, and those that seldom change every half minute.
   brands:
     status: done
     comment: Shipped in brand/, which Home Assistant serves for custom integrations.
@@ -13,9 +11,7 @@ rules:
   config-flow-test-coverage: done
   config-flow: done
   dependency-transparency: done
-  docs-actions:
-    status: exempt
-    comment: The integration has no actions.
+  docs-actions: done
   docs-conditions:
     status: exempt
     comment: The integration provides no conditions.
@@ -34,9 +30,7 @@ rules:
   unique-config-entry: done
 
   # Silver
-  action-exceptions:
-    status: exempt
-    comment: The integration has no actions.
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters: done
   docs-installation-parameters: done
@@ -74,11 +68,11 @@ rules:
     comment: An entry is one charger.
   entity-category:
     status: done
-    comment: Reasons, faults and electrical details are diagnostics; status, plan, power and energy are not.
+    comment: Reasons, faults and electrical details are diagnostics, and settings few owners change are configuration.
   entity-device-class: done
   entity-disabled-by-default:
     status: done
-    comment: What is measured per phase, the limits, the signal strength and the restarts are disabled by default.
+    comment: Everything but what most owners use is disabled by default, such as solar power, servers, load balancing and what is measured per phase.
   entity-translations: done
   exception-translations: done
   icon-translations: done

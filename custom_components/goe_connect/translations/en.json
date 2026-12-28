@@ -46,7 +46,8 @@
         "title": "go-e Connect",
         "menu_options": {
           "settings": "Settings",
-          "map": "Map the charger"
+          "map": "Map the charger",
+          "connection": "Servers and groups"
         }
       },
       "settings": {
@@ -111,14 +112,38 @@
         "data_description": {
           "comment": "Anything we should know, but no names or passwords. It can be left empty."
         }
+      },
+      "connection": {
+        "title": "Servers and groups",
+        "description": "Only what you fill in is changed. It is sent to the charger and not kept by Home Assistant, as it can hold passwords. What the charger has now is therefore not shown.",
+        "data": {
+          "mqtt_server": "MQTT server",
+          "mqtt_topic": "MQTT topic",
+          "mqtt_discovery_topic": "MQTT topic for Home Assistant's discovery",
+          "ocpp_server": "OCPP server",
+          "ocpp_card": "OCPP card number",
+          "load_balancing_group": "Load balancing group",
+          "own_topics": "Go back to the charger's own MQTT topics"
+        },
+        "data_description": {
+          "mqtt_server": "With the user and password, such as mqtt://user:password@192.0.2.20:1883. Write @ in a password as %40.",
+          "ocpp_server": "Such as wss://example.com/charger.",
+          "ocpp_card": "Sent when charging starts without a card.",
+          "load_balancing_group": "The same for all chargers that share the current."
+        }
       }
     },
     "error": {
-      "cannot_connect": "The charger did not answer. Try again."
+      "cannot_connect": "The charger did not answer. Try again.",
+      "nothing_to_set": "Fill in at least one field.",
+      "wrong_form": "It does not have the right form.",
+      "refused": "The charger said no.",
+      "not_taken": "The charger said yes, but did not change."
     },
     "abort": {
       "cannot_connect": "The charger did not answer. Try again later.",
-      "mapping_saved": "Thank you. What you found is in the charger's diagnostics. Download them from the three dots on the integration's page, and attach them to a mapping report on GitHub."
+      "mapping_saved": "Thank you. What you found is in the charger's diagnostics. Download them from the three dots on the integration's page, and attach them to a mapping report on GitHub.",
+      "connection_set": "The charger has it now."
     }
   },
   "entity": {
@@ -128,6 +153,63 @@
       },
       "offers_power": {
         "name": "Offers power"
+      },
+      "adapter": {
+        "name": "Adapter"
+      },
+      "one_phase": {
+        "name": "One phase only"
+      },
+      "digital_input_active": {
+        "name": "Digital input active"
+      },
+      "test_charging": {
+        "name": "Test charging"
+      },
+      "test_charging_done": {
+        "name": "Test charging done"
+      },
+      "mqtt_started": {
+        "name": "MQTT started"
+      },
+      "mqtt_connected": {
+        "name": "MQTT connected"
+      },
+      "ocpp_started": {
+        "name": "OCPP started"
+      },
+      "ocpp_connected": {
+        "name": "OCPP connected"
+      },
+      "ocpp_accepted": {
+        "name": "OCPP accepted"
+      },
+      "grid_protected": {
+        "name": "Grid settings protected"
+      },
+      "input_protected": {
+        "name": "Digital input protected"
+      },
+      "under_frequency_control": {
+        "name": "Under-frequency control"
+      },
+      "under_voltage_control": {
+        "name": "Under-voltage control"
+      },
+      "slow_start": {
+        "name": "Slow start"
+      },
+      "failsafe": {
+        "name": "Failsafe"
+      },
+      "phase_after_contactor": {
+        "name": "{number} after the contactor"
+      },
+      "phase_before_contactor": {
+        "name": "{number} before the contactor"
+      },
+      "ground_check_off": {
+        "name": "Ground check off"
       }
     },
     "sensor": {
@@ -155,17 +237,6 @@
       },
       "planned_charging_time": {
         "name": "Planned charging time"
-      },
-      "ready_by": {
-        "name": "Ready by"
-      },
-      "mode": {
-        "name": "Charging mode",
-        "state": {
-          "default": "Basic (at once)",
-          "price": "Eco (below a price)",
-          "ready_by": "Daily Trip (ready by a time)"
-        }
       },
       "reason": {
         "name": "Reason",
@@ -242,12 +313,6 @@
       "total_energy": {
         "name": "Total energy"
       },
-      "wanted_energy": {
-        "name": "Energy to charge"
-      },
-      "requested_current": {
-        "name": "Charging current"
-      },
       "allowed_current": {
         "name": "Allowed current"
       },
@@ -268,6 +333,729 @@
       },
       "temperature": {
         "name": "Temperature {number}"
+      },
+      "planned_deadline": {
+        "name": "Planned deadline"
+      },
+      "temperature_current_limit": {
+        "name": "Current limit by temperature"
+      },
+      "load_balancing_current": {
+        "name": "Load balancing current"
+      },
+      "highest_power": {
+        "name": "Highest power measured"
+      },
+      "average_power": {
+        "name": "Average power"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "solar_power": {
+        "name": "Solar power"
+      },
+      "battery_power": {
+        "name": "Home battery power"
+      },
+      "average_grid_power": {
+        "name": "Average grid power"
+      },
+      "average_solar_power": {
+        "name": "Average solar power"
+      },
+      "average_battery_power": {
+        "name": "Average home battery power"
+      },
+      "phases_in_use": {
+        "name": "Phases in use"
+      },
+      "activated_by": {
+        "name": "Activated by card number"
+      },
+      "last_card": {
+        "name": "Last card number"
+      },
+      "wifi_errors": {
+        "name": "Wi-Fi errors"
+      },
+      "session_solar_energy": {
+        "name": "Solar energy since connected"
+      },
+      "session_battery_energy": {
+        "name": "Home battery energy since connected"
+      },
+      "session_grid_energy": {
+        "name": "Grid energy since connected"
+      },
+      "session_other_energy": {
+        "name": "Other energy since connected"
+      },
+      "present_price": {
+        "name": "Present price"
+      },
+      "voltage_n": {
+        "name": "Voltage N"
+      },
+      "power_n": {
+        "name": "Power N"
+      },
+      "power_factor": {
+        "name": "Power factor {number}"
+      },
+      "card_energy": {
+        "name": "Card {number} energy"
+      },
+      "charging_started": {
+        "name": "Charging started"
+      },
+      "charging_stopped": {
+        "name": "Charging stopped"
+      },
+      "car_arrived": {
+        "name": "Car last changed state"
+      },
+      "reason_changed": {
+        "name": "Reason last changed"
+      },
+      "button_pressed": {
+        "name": "Button last pressed"
+      },
+      "phase_switched": {
+        "name": "Phases last switched"
+      },
+      "card_read": {
+        "name": "Card last read"
+      },
+      "wifi_failed": {
+        "name": "Wi-Fi last failed"
+      },
+      "cloud_failed": {
+        "name": "Cloud last failed"
+      },
+      "failsafe_current": {
+        "name": "Failsafe current"
+      },
+      "reconnection_highest_frequency": {
+        "name": "Reconnection highest frequency"
+      },
+      "reconnection_lowest_frequency": {
+        "name": "Reconnection lowest frequency"
+      },
+      "under_frequency_start": {
+        "name": "Under-frequency control start"
+      },
+      "under_frequency_stop": {
+        "name": "Under-frequency control stop"
+      },
+      "reconnection_highest_voltage": {
+        "name": "Reconnection highest voltage"
+      },
+      "reconnection_lowest_voltage": {
+        "name": "Reconnection lowest voltage"
+      },
+      "under_voltage_threshold": {
+        "name": "Under-voltage threshold"
+      },
+      "reconnection_time": {
+        "name": "Reconnection time"
+      },
+      "under_voltage_time": {
+        "name": "Under-voltage time"
+      },
+      "slow_start_rate": {
+        "name": "Slow start rate"
+      },
+      "cable_state": {
+        "name": "Cable",
+        "state": {
+          "unknown": "Unknown",
+          "unlocked": "Unlocked",
+          "unlock_failed": "Could not unlock",
+          "locked": "Locked",
+          "lock_failed": "Could not lock",
+          "power_out": "Unlocked by a power outage"
+        }
+      },
+      "lock_problem": {
+        "name": "Lock problem",
+        "state": {
+          "none": "None",
+          "locking": "Locking",
+          "unlocking": "Unlocking"
+        }
+      },
+      "lock_in_use": {
+        "name": "Cable lock in use",
+        "state": {
+          "normal": "Locked until the car is unplugged",
+          "automatic": "Locked until charging is over",
+          "always": "Always locked",
+          "forced_open": "Forced open"
+        }
+      },
+      "wifi": {
+        "name": "Wi-Fi",
+        "state": {
+          "idle": "Idle",
+          "not_found": "Network not found",
+          "searched": "Search finished",
+          "connected": "Connected",
+          "failed": "Could not connect",
+          "lost": "Connection lost",
+          "disconnected": "Disconnected",
+          "connecting": "Connecting",
+          "disconnecting": "Disconnecting",
+          "no_module": "No Wi-Fi module"
+        }
+      },
+      "solar_phase_wish": {
+        "name": "Phases wished for by solar",
+        "state": {
+          "three": "Three",
+          "wish_one": "Wants one",
+          "wish_three": "Wants three"
+        }
+      },
+      "ocpp_status": {
+        "name": "OCPP status",
+        "state": {
+          "available": "Available",
+          "preparing": "Preparing",
+          "charging": "Charging",
+          "suspended_by_charger": "Suspended by the charger",
+          "suspended_by_car": "Suspended by the car",
+          "finishing": "Finishing",
+          "reserved": "Reserved",
+          "unavailable": "Out of service",
+          "faulted": "Faulted"
+        }
+      },
+      "under_frequency_mode": {
+        "name": "Under-frequency control mode",
+        "state": {
+          "nominal": "Nominal power",
+          "actual": "Actual power"
+        }
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
+      }
+    },
+    "number": {
+      "energy_to_charge": {
+        "name": "Energy to charge"
+      },
+      "energy_limit": {
+        "name": "Energy limit"
+      },
+      "price_limit": {
+        "name": "Price limit"
+      },
+      "car_consumption": {
+        "name": "Car's consumption"
+      },
+      "led_brightness": {
+        "name": "Light brightness"
+      },
+      "load_balancing_priority": {
+        "name": "Load balancing priority"
+      },
+      "phase_mapping": {
+        "name": "Phase {number} is wired to"
+      },
+      "price_area": {
+        "name": "Price area number"
+      },
+      "modbus_port": {
+        "name": "Modbus port"
+      },
+      "charging_current": {
+        "name": "Charging current"
+      },
+      "max_current": {
+        "name": "Highest current that can be set"
+      },
+      "min_current": {
+        "name": "Lowest charging current"
+      },
+      "temporary_current": {
+        "name": "Temporary current limit"
+      },
+      "button_current": {
+        "name": "Button step {number}"
+      },
+      "adapter_limit_1_phase": {
+        "name": "Adapter limit on one phase"
+      },
+      "adapter_limit_3_phase": {
+        "name": "Adapter limit on three phases"
+      },
+      "load_balancing_fallback": {
+        "name": "Load balancing fallback current"
+      },
+      "load_balancing_static_limit": {
+        "name": "Load balancing static limit"
+      },
+      "load_balancing_dynamic_limit": {
+        "name": "Load balancing dynamic limit"
+      },
+      "ocpp_fallback_current": {
+        "name": "OCPP fallback current"
+      },
+      "min_charging_time": {
+        "name": "Shortest charging time"
+      },
+      "min_pause": {
+        "name": "Shortest pause"
+      },
+      "min_charging_interval": {
+        "name": "Shortest charging interval"
+      },
+      "phase_switch_interval": {
+        "name": "Shortest time between phase switches"
+      },
+      "phase_switch_wish_time": {
+        "name": "Wait before a phase switch"
+      },
+      "phase_switch_pause": {
+        "name": "Pause during a phase switch"
+      },
+      "simulated_unplugging_time": {
+        "name": "Length of simulated unplugging"
+      },
+      "energy_mix_afterglow": {
+        "name": "Energy mix shown after unplugging"
+      },
+      "delay_scheduler_start": {
+        "name": "Random delay of the scheduler's start"
+      },
+      "delay_scheduler_stop": {
+        "name": "Random delay of the scheduler's stop"
+      },
+      "delay_price_start": {
+        "name": "Random delay of a cheap start"
+      },
+      "delay_price_stop": {
+        "name": "Random delay of a cheap stop"
+      },
+      "delay_after_outage": {
+        "name": "Random delay after a power outage"
+      },
+      "delay_after_plugging": {
+        "name": "Random delay after plugging in"
+      },
+      "activation_timeout": {
+        "name": "Activation timeout"
+      },
+      "ocpp_heartbeat": {
+        "name": "OCPP heartbeat interval"
+      },
+      "ocpp_meter_interval": {
+        "name": "OCPP meter interval"
+      },
+      "ocpp_clock_interval": {
+        "name": "OCPP clock-aligned interval"
+      },
+      "time_zone_offset": {
+        "name": "Time zone offset"
+      },
+      "solar_start_power": {
+        "name": "Solar power to start at"
+      },
+      "solar_grid_target": {
+        "name": "Solar grid target"
+      },
+      "solar_battery_priority": {
+        "name": "Solar battery priority"
+      },
+      "solar_stop_hysteresis": {
+        "name": "Solar stop hysteresis"
+      },
+      "solar_phase_hysteresis": {
+        "name": "Solar phase switch hysteresis"
+      },
+      "solar_three_phase_level": {
+        "name": "Solar power for three phases"
+      },
+      "zero_feed_in_offset": {
+        "name": "Zero feed-in offset"
+      }
+    },
+    "switch": {
+      "flexible_prices": {
+        "name": "Flexible prices"
+      },
+      "cheap_top_up": {
+        "name": "Go on below the price limit"
+      },
+      "solar_surplus": {
+        "name": "Solar surplus"
+      },
+      "zero_feed_in": {
+        "name": "Zero feed-in"
+      },
+      "clear_solar_data": {
+        "name": "Forget solar data after a break"
+      },
+      "charge_pause_allowed": {
+        "name": "Pausing allowed"
+      },
+      "simulate_unplugging": {
+        "name": "Simulate unplugging"
+      },
+      "always_simulate_unplugging": {
+        "name": "Always simulate unplugging"
+      },
+      "unlock_at_power_outage": {
+        "name": "Unlock at a power outage"
+      },
+      "led_energy_saving": {
+        "name": "Light goes out by itself"
+      },
+      "load_balancing": {
+        "name": "Load balancing"
+      },
+      "load_balancing_protected": {
+        "name": "Load balancing protected"
+      },
+      "cloud": {
+        "name": "go-e's cloud"
+      },
+      "hotspot_off_with_cloud": {
+        "name": "Hotspot off while the cloud is connected"
+      },
+      "internet_time": {
+        "name": "Time from the internet"
+      },
+      "energy_set_in_kwh": {
+        "name": "Energy set in kWh"
+      },
+      "digital_input": {
+        "name": "Digital input"
+      },
+      "digital_input_inverted": {
+        "name": "Digital input inverted"
+      },
+      "tamper_protection": {
+        "name": "Tamper protection"
+      },
+      "send_card_numbers": {
+        "name": "Send card numbers"
+      },
+      "mqtt": {
+        "name": "MQTT"
+      },
+      "mqtt_skip_verification": {
+        "name": "MQTT skips the certificate check"
+      },
+      "mqtt_skip_name_check": {
+        "name": "MQTT skips the server name check"
+      },
+      "mqtt_known_authorities": {
+        "name": "MQTT uses known authorities"
+      },
+      "mqtt_read_only": {
+        "name": "MQTT read only"
+      },
+      "mqtt_discovery": {
+        "name": "MQTT discovery"
+      },
+      "modbus": {
+        "name": "Modbus"
+      },
+      "modbus_swap_bytes": {
+        "name": "Modbus swaps bytes"
+      },
+      "modbus_swap_registers": {
+        "name": "Modbus swaps registers"
+      },
+      "ocpp": {
+        "name": "OCPP"
+      },
+      "ocpp_skip_verification": {
+        "name": "OCPP skips the certificate check"
+      },
+      "ocpp_skip_name_check": {
+        "name": "OCPP skips the server name check"
+      },
+      "ocpp_known_authorities": {
+        "name": "OCPP uses known authorities"
+      },
+      "ocpp_rotate_phases": {
+        "name": "OCPP rotates phases"
+      },
+      "ocpp_local_list": {
+        "name": "OCPP local card list"
+      },
+      "ocpp_authorize_offline": {
+        "name": "OCPP authorizes offline"
+      },
+      "ocpp_unknown_offline": {
+        "name": "OCPP allows unknown cards offline"
+      },
+      "ocpp_same_card_stops": {
+        "name": "OCPP needs the same card to stop"
+      },
+      "ocpp_stop_at_restart": {
+        "name": "OCPP stops at a restart"
+      },
+      "ocpp_remote_log": {
+        "name": "OCPP remote log"
+      },
+      "old_http_api": {
+        "name": "Old HTTP API (v1)"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Charging mode",
+        "state": {
+          "default": "Basic (at once)",
+          "price": "Eco (below a price)",
+          "ready_by": "Daily Trip (ready by a time)"
+        }
+      },
+      "force": {
+        "name": "Start or stop by hand",
+        "state": {
+          "neutral": "Neither",
+          "off": "Stopped",
+          "on": "Started"
+        }
+      },
+      "phases": {
+        "name": "Phases",
+        "state": {
+          "automatic": "Automatic",
+          "one": "One",
+          "three": "Three"
+        }
+      },
+      "cable_lock": {
+        "name": "Cable lock",
+        "state": {
+          "until_car_unplugged": "Locked until the car is unplugged",
+          "until_charged": "Locked until charging is over",
+          "always": "Always locked"
+        }
+      },
+      "access": {
+        "name": "Access",
+        "state": {
+          "open": "Open",
+          "card_or_app": "Card or app",
+          "evcms": "Charging network"
+        }
+      },
+      "button_changes_current": {
+        "name": "Button changes the current",
+        "state": {
+          "always_locked": "Always locked",
+          "locked_with_car": "Locked while a car is connected",
+          "locked_while_charging": "Locked while charging",
+          "never_locked": "Never locked"
+        }
+      },
+      "button_starts_charging": {
+        "name": "Button starts and stops",
+        "state": {
+          "always_locked": "Always locked",
+          "locked_with_car": "Locked while a car is connected",
+          "locked_while_charging": "Locked while charging",
+          "never_locked": "Never locked"
+        }
+      },
+      "button_resets_hotspot": {
+        "name": "Button resets the hotspot",
+        "state": {
+          "always_locked": "Always locked",
+          "locked_with_car": "Locked while a car is connected",
+          "locked_while_charging": "Locked while charging",
+          "never_locked": "Never locked"
+        }
+      },
+      "solar_rounding": {
+        "name": "Solar rounding",
+        "state": {
+          "prefer_from_grid": "Rather take from the grid",
+          "default": "Default",
+          "prefer_to_grid": "Rather give to the grid"
+        }
+      },
+      "load_balancing_type": {
+        "name": "Load balancing type",
+        "state": {
+          "static": "Static",
+          "dynamic": "Dynamic"
+        }
+      },
+      "summer_time": {
+        "name": "Summer time",
+        "state": {
+          "none": "None",
+          "european": "European",
+          "us": "American",
+          "australian": "Australian"
+        }
+      },
+      "ocpp_meter_values": {
+        "name": "OCPP sends meter values",
+        "state": {
+          "with_transaction": "During a transaction",
+          "while_charging": "While charging"
+        }
+      },
+      "iso_15118": {
+        "name": "ISO 15118",
+        "state": {
+          "off": "Off",
+          "optional": "Optional",
+          "forced": "Required"
+        }
+      },
+      "schedule_weekdays": {
+        "name": "Scheduler weekdays",
+        "state": {
+          "off": "Off",
+          "allow": "Charge in these times",
+          "block": "Do not charge in these times",
+          "allow_from_grid": "Charge from the grid in these times",
+          "block_from_grid": "Do not charge from the grid in these times"
+        }
+      },
+      "schedule_saturday": {
+        "name": "Scheduler Saturday",
+        "state": {
+          "off": "Off",
+          "allow": "Charge in these times",
+          "block": "Do not charge in these times",
+          "allow_from_grid": "Charge from the grid in these times",
+          "block_from_grid": "Do not charge from the grid in these times"
+        }
+      },
+      "schedule_sunday": {
+        "name": "Scheduler Sunday",
+        "state": {
+          "off": "Off",
+          "allow": "Charge in these times",
+          "block": "Do not charge in these times",
+          "allow_from_grid": "Charge from the grid in these times",
+          "block_from_grid": "Do not charge from the grid in these times"
+        }
+      }
+    },
+    "time": {
+      "ready_by": {
+        "name": "Ready by"
+      },
+      "schedule_weekdays_1_begin": {
+        "name": "Scheduler weekdays 1 from"
+      },
+      "schedule_weekdays_1_end": {
+        "name": "Scheduler weekdays 1 to"
+      },
+      "schedule_weekdays_2_begin": {
+        "name": "Scheduler weekdays 2 from"
+      },
+      "schedule_weekdays_2_end": {
+        "name": "Scheduler weekdays 2 to"
+      },
+      "schedule_saturday_1_begin": {
+        "name": "Scheduler Saturday 1 from"
+      },
+      "schedule_saturday_1_end": {
+        "name": "Scheduler Saturday 1 to"
+      },
+      "schedule_saturday_2_begin": {
+        "name": "Scheduler Saturday 2 from"
+      },
+      "schedule_saturday_2_end": {
+        "name": "Scheduler Saturday 2 to"
+      },
+      "schedule_sunday_1_begin": {
+        "name": "Scheduler Sunday 1 from"
+      },
+      "schedule_sunday_1_end": {
+        "name": "Scheduler Sunday 1 to"
+      },
+      "schedule_sunday_2_begin": {
+        "name": "Scheduler Sunday 2 from"
+      },
+      "schedule_sunday_2_end": {
+        "name": "Scheduler Sunday 2 to"
+      }
+    },
+    "text": {
+      "name": {
+        "name": "Charger's name"
+      },
+      "car_type": {
+        "name": "Car"
+      },
+      "time_zone_name": {
+        "name": "Time zone name"
+      },
+      "ocpp_tariff_text": {
+        "name": "OCPP tariff text"
+      },
+      "card_name": {
+        "name": "Card {number} name"
+      },
+      "colour_idle": {
+        "name": "Light when no car is connected"
+      },
+      "colour_waiting": {
+        "name": "Light while waiting for the car"
+      },
+      "colour_charging": {
+        "name": "Light while charging"
+      },
+      "colour_finished": {
+        "name": "Light when finished"
+      }
+    },
+    "button": {
+      "activate": {
+        "name": "Activate charging"
+      },
+      "end_pause": {
+        "name": "End the pause"
+      },
+      "end_delay_scheduler_start": {
+        "name": "End the delay of the scheduler's start"
+      },
+      "end_delay_scheduler_stop": {
+        "name": "End the delay of the scheduler's stop"
+      },
+      "end_delay_price_start": {
+        "name": "End the delay of a cheap start"
+      },
+      "end_delay_price_stop": {
+        "name": "End the delay of a cheap stop"
+      },
+      "end_delay_after_outage": {
+        "name": "End the delay after a power outage"
+      },
+      "end_delay_after_plugging": {
+        "name": "End the delay after plugging in"
+      },
+      "set_clock": {
+        "name": "Set the clock"
+      },
+      "card_learn": {
+        "name": "Learn the last read card as card {number}"
+      },
+      "card_delete": {
+        "name": "Delete card {number}"
+      },
+      "card_reset_energy": {
+        "name": "Reset card {number} energy"
+      },
+      "restart": {
+        "name": "Restart the charger"
       }
     }
   },
@@ -280,6 +1068,39 @@
     },
     "other_charger": {
       "message": "Another charger answers at {host}. Change the address of this one."
+    },
+    "not_possible": {
+      "message": "The charger cannot be set to that. {why}"
+    },
+    "refused": {
+      "message": "The charger said no: {why}"
+    },
+    "not_taken": {
+      "message": "The charger said yes, but did not change. {why}"
+    }
+  },
+  "services": {
+    "send_power": {
+      "name": "Send the house's power",
+      "description": "Tells the charger the house's power now, so that it can charge with surplus solar power. Send it about every 5 seconds; the charger forgets it after about 10.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Charger",
+          "description": "Only needed with more than one charger."
+        },
+        "grid": {
+          "name": "From the grid",
+          "description": "Below 0 when power is fed in."
+        },
+        "solar": {
+          "name": "From the solar panels",
+          "description": "What the panels make now."
+        },
+        "battery": {
+          "name": "From the home battery",
+          "description": "Below 0 while it charges."
+        }
+      }
     }
   }
 }

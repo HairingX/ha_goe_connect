@@ -46,6 +46,12 @@ def no_deprecated_usage(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
     assert reports == []
 
 
+@pytest.fixture(autouse=True)
+def every_value_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The library reads the seldom values each time: its clock is not the tests' frozen one."""
+    monkeypatch.setattr("goe_connect._charger.MORE_EVERY", 0.0)
+
+
 @pytest.fixture
 async def charger(socket_enabled: None) -> AsyncIterator[SimulatedCharger]:
     """The simulated charger, waiting for its cheapest hour.

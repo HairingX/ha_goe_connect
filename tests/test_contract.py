@@ -9,7 +9,7 @@ import ipaddress
 import json
 import re
 import subprocess
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from enum import Enum
 from fnmatch import fnmatch
 from pathlib import Path
@@ -17,12 +17,28 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from goe_connect import ChargerError, ChargingStatus, Mode, Reason
+from goe_connect import (
+    CHOICES,
+    DETAILS,
+    PRIVATE_TEXTS,
+    ChargerError,
+    ChargingStatus,
+    Reason,
+)
 from homeassistant.const import __version__ as HA_VERSION
+from homeassistant.helpers.entity import EntityDescription
 from packaging.version import Version
 
+from custom_components.goe_connect import PLATFORMS
 from custom_components.goe_connect.binary_sensor import BINARY_SENSORS
+from custom_components.goe_connect.button import BUTTON_DESCRIPTIONS
+from custom_components.goe_connect.number import NUMBER_DESCRIPTIONS
+from custom_components.goe_connect.select import SELECT_DESCRIPTIONS
 from custom_components.goe_connect.sensor import SENSORS
+from custom_components.goe_connect.switch import SWITCH_DESCRIPTIONS
+from custom_components.goe_connect.text import TEXT_DESCRIPTIONS
+from custom_components.goe_connect.time import TIME_DESCRIPTIONS
+from custom_components.goe_connect.update import FIRMWARE
 
 INTEGRATION = Path(__file__).parents[1] / "custom_components" / "goe_connect"
 REPOSITORY = INTEGRATION.parents[1]
@@ -69,7 +85,7 @@ def test_every_icon_belongs_to_a_translated_entity() -> None:
     for platform, entities in icons["entity"].items():
         for key in entities:
             assert key in names["entity"][platform], f"{platform}.{key}"
-    assert set(icons) == {"entity"}
+    assert set(icons) == {"entity", "services"}
 
 
 def _manifest() -> dict[str, Any]:
@@ -137,7 +153,7 @@ def test_the_brand_icon_is_go_es(name: str, digest: str) -> None:
 
 
 @pytest.mark.parametrize(("platform", "key", "kind"), [
-    ("sensor", "status", ChargingStatus), ("sensor", "mode", Mode), ("sensor", "reason", Reason),
+    ("sensor", "status", ChargingStatus), ("sensor", "reason", Reason),
     ("sensor", "error", ChargerError)])
 def test_every_state_the_library_knows_is_named(
     platform: str, key: str, kind: type[Enum]
@@ -146,11 +162,56 @@ def test_every_state_the_library_knows_is_named(
     assert set(named) == {member.name.lower() for member in kind}
 
 
-def test_every_entity_is_named() -> None:
+def test_every_choice_is_named() -> None:
     names = _translations("en")["entity"]
-    for platform, described in (("sensor", SENSORS), ("binary_sensor", BINARY_SENSORS)):
+    for setting in CHOICES:
+        assert set(names["select"][setting.name]["state"]) == set(setting.choices), setting.name
+    for detail in DETAILS:
+        if detail.choices:
+            assert set(names["sensor"][detail.name]["state"]) == {
+                name for name, _ in detail.choices}, detail.name
+
+
+DESCRIBED: Mapping[str, Sequence[EntityDescription]] = {
+    "binary_sensor": BINARY_SENSORS,
+    "button": BUTTON_DESCRIPTIONS,
+    "number": NUMBER_DESCRIPTIONS,
+    "select": SELECT_DESCRIPTIONS,
+    "sensor": SENSORS,
+    "switch": SWITCH_DESCRIPTIONS,
+    "text": TEXT_DESCRIPTIONS,
+    "time": TIME_DESCRIPTIONS,
+    "update": [FIRMWARE],
+}
+
+
+def test_every_entity_is_named_and_has_an_icon() -> None:
+    names, icons = _translations("en")["entity"], _json(INTEGRATION / "icons.json")["entity"]
+    assert set(names) == set(DESCRIBED) == {str(platform) for platform in PLATFORMS}
+    for platform, described in DESCRIBED.items():
         keys = {each.translation_key for each in described if each.translation_key is not None}
         assert keys == set(names[platform]), platform
+        lacking = {key for key in keys - set(icons[platform]) if not any(
+            each.device_class for each in described if each.translation_key == key)}
+        assert lacking == set(), platform
+
+
+def test_the_placeholders_of_an_entitys_name_are_given() -> None:
+    names = _translations("en")["entity"]
+    for platform, described in DESCRIBED.items():
+        for each in described:
+            if each.translation_key is not None:
+                wanted = set(re.findall(r"\{(\w+)\}", names[platform][each.translation_key]["name"]))
+                assert wanted == set(each.translation_placeholders or {}), each.key
+
+
+def test_every_connection_and_field_of_an_action_is_named() -> None:
+    english = _translations("en")
+    fields = set(english["options"]["step"]["connection"]["data"])
+    assert fields == {setting.name for setting in PRIVATE_TEXTS} | {"own_topics"}
+    actions = yaml.safe_load((INTEGRATION / "services.yaml").read_text(encoding="utf-8"))
+    assert {name: set(action["fields"]) for name, action in actions.items()} == {
+        name: set(action["fields"]) for name, action in english["services"].items()}
 
 
 QUALITY_SCALE_RULES = frozenset({

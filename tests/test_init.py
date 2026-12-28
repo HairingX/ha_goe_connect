@@ -92,11 +92,15 @@ async def test_the_reading_interval_is_followed(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    asked = len(charger.asked)
+
+    def readings() -> int:
+        return sum(keys is not None and "sse" in keys for keys in charger.asked)
+
+    before = readings()
     await later(30)
-    assert len(charger.asked) == asked
+    assert readings() == before
     await later(31)
-    assert len(charger.asked) == asked + 1
+    assert readings() == before + 1
 
 
 async def test_unloading_stops_the_readings(
