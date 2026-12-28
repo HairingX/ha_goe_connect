@@ -114,7 +114,9 @@ async def test_unloading_stops_the_readings(
 
 
 async def test_only_the_values_needed_are_read(
-    loaded: MockConfigEntry, charger: SimulatedCharger
+    loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
     """Reading every value at each interval loads the charger, as go-e warns."""
-    assert None not in charger.asked
+    everything = charger.asked.count(None)
+    await later()
+    assert charger.asked.count(None) == everything == 1

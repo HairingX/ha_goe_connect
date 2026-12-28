@@ -8,12 +8,13 @@ from enum import Enum
 from typing import Any, cast
 
 import goe_connect
-from goe_connect import GoeError, redact, unnamed
+from goe_connect import GoeError, lacking, not_understood, redact, scrub, secrets, unnamed
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
 from .coordinator import GoeConfigEntry, new_charger
+from .history import async_load_firmwares
 from .mapping import async_load_mapping
 
 REDACTED = "**REDACTED**"
@@ -46,6 +47,7 @@ async def async_get_config_entry_diagnostics(
     The unique id is left out: it is the charger's serial number. A charger that could not be set
     up is asked too, as that is when the file is needed most.
     """
+    events: list[dict[str, Any]] = []
     found: dict[str, Any] = {
         "library": goe_connect.__version__,
         "entry": {
@@ -56,6 +58,7 @@ async def async_get_config_entry_diagnostics(
             "options": dict(entry.options),
         },
         "mapping": await async_load_mapping(hass, entry.entry_id),
+        "firmware_changes": await async_load_firmwares(hass, entry.entry_id),
     }
     if entry.state is ConfigEntryState.LOADED:
         coordinator = entry.runtime_data
@@ -67,8 +70,20 @@ async def async_get_config_entry_diagnostics(
             "state": {key: REDACTED if key in IDENTITY and value is not None else _plain(value)
                       for key, value in asdict(reading.state).items()},
         }
+        events = coordinator.events.all()
     try:
         raw = await new_charger(hass, entry.data[CONF_HOST]).read_everything()
     except GoeError as err:
-        return found | {"values": None, "error": type(err).__name__}
-    return found | {"values": redact(raw), "not_named_by_go_e": list(unnamed(raw))}
+        # Without the charger's values it is not known what in a text is private.
+        plain = [event | ({"error": str(event["error"]).split(":")[0]} if "error" in event else {})
+                 for event in events]
+        return found | {"events": plain, "values": None, "error": f"{type(err).__name__}: {err}"}
+    private = secrets(raw)
+    return found | {
+        "events": [event | ({"error": scrub(event["error"], private)} if "error" in event else {})
+                   for event in events],
+        "values": redact(raw),
+        "not_named_by_go_e": list(unnamed(raw)),
+        "not_understood": not_understood(raw),
+        "not_on_this_charger": list(lacking(raw)),
+    }

@@ -11,6 +11,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import GoeConfigEntry, GoeCoordinator
+from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .services import async_setup_services
 
@@ -51,5 +52,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Remove what the mapping guide stored."""
+    """Remove what the mapping guide and the diagnostics stored."""
     await async_remove_mapping(hass, entry.entry_id)
+    await async_remove_history(hass, entry.entry_id)

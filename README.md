@@ -221,7 +221,14 @@ Then download the diagnostics and send them in a
 
 Settings > Devices & services > go-e Connect > the three dots > **Download diagnostics**. The file
 has every value the charger gives, also those nobody knows yet, how they were understood, and what
-you found with *Map the charger*.
+you found with *Map the charger*. It also tells
+
+- what is not understood, and what your charger does not have;
+- what each new firmware added, removed or changed;
+- the latest changes made from Home Assistant, and the latest errors with the charger's own words.
+
+Does something stop working after an update of the charger or of Home Assistant? This file is what we
+need to find out why.
 
 The serial number, the charger's name and address, networks, cards, keys and server addresses are
 taken out, also where you wrote them in *Map the charger*. Of a value nobody knows, only its shape
