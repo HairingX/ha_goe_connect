@@ -5,11 +5,16 @@ from __future__ import annotations
 import json
 from typing import Any, cast
 
+import pytest
+from goe_connect import Charger, ResponseError
 from goe_connect.testing import SimulatedCharger
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.goe_connect.const import DOMAIN
 from custom_components.goe_connect.diagnostics import async_get_config_entry_diagnostics
+from custom_components.goe_connect.history import Events, async_remove_history
 from custom_components.goe_connect.mapping import async_add_note
 
 from .conftest import SERIAL, Later
@@ -49,15 +54,20 @@ async def test_nothing_private_is_in_it(
         assert private not in text, private
 
 
-async def test_a_lost_charger_still_gives_a_file(
+async def test_a_charger_that_stopped_answering_gives_its_last_reading(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
+    """Some firmware stops answering, and then the file is needed."""
     charger.answer = (503, "")
     await later()
     found = await _file(hass, loaded)
-    assert (found["values"], found["error"], found["last_update_success"]) == (
-        None, "ResponseError", False)
-    assert found["state"]["firmware"] == "59.4"
+    assert (found["values_from"][:16], found["last_update_success"]) == ("the last reading", False)
+    assert found["problems_now"] == {
+        "reading": "ResponseError: HTTP 503, not JSON",
+        "reading_everything": "ResponseError: HTTP 503, not JSON"}
+    assert found["values"]["amp"] == 16 and len(found["values"]) > 150
+    assert "tamper_protection" in found["not_on_this_charger"]
+    assert SERIAL not in json.dumps(found)
 
 
 async def test_a_charger_that_could_not_be_set_up_gives_a_file(
@@ -69,7 +79,9 @@ async def test_a_charger_that_could_not_be_set_up_gives_a_file(
     config_entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(config_entry.entry_id)
     found = await _file(hass, config_entry)
-    assert (found["entry"]["state"], found["error"]) == ("setup_retry", "ResponseError")
+    assert (found["entry"]["state"], found["entry"]["reason"]) == ("setup_retry", "no_values")
+    assert found["problems_now"]["reading"] == "ResponseError: HTTP 404, not JSON"
+    assert found["values"] is None
     assert found["mapping"] == [{"what": "kept"}]
     assert "state" not in found
 
@@ -79,3 +91,124 @@ async def test_an_unloaded_charger_gives_its_values(
 ) -> None:
     assert await hass.config_entries.async_unload(loaded.entry_id)
     assert (await _file(hass, loaded))["values"].keys() == charger.values.keys()
+
+
+async def test_a_new_firmware_tells_what_it_changed(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    assert (await _file(hass, loaded))["firmware_changes"] == []
+    del charger.values["hla"]
+    charger.values |= {"fwv": "61.0", "ten": True, "amp": "16", "lmo": 7}
+    await loaded.runtime_data.async_refresh()
+    found = await _file(hass, loaded)
+    [change] = found["firmware_changes"]
+    assert (change["from"], change["to"]) == ("59.4", "61.0")
+    assert (change["new"], change["gone"]) == (["ten"], ["hla"])
+    assert change["changed"] == {"amp": "number -> text"}
+    assert found["not_understood"] == {"charging_current": "amp", "mode": "lmo"}
+    assert "are not understood: amp, lmo" in caplog.text
+    asked = charger.asked.count(None)
+    await hass.config_entries.async_reload(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert charger.asked.count(None) == asked
+    assert len((await _file(hass, loaded))["firmware_changes"]) == 1
+
+
+async def test_what_went_wrong_is_in_the_file_without_what_was_sent(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    charger.refuses["awe"] = "awe: tried to set api key (my-secret)"
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "switch", "turn_off", {"entity_id": "switch.charger_flexible_prices"}, blocking=True)
+    charger.refuses.clear()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": "switch.charger_flexible_prices"}, blocking=True)
+    charger.answer = (503, "")
+    for _ in range(3):
+        await later()
+    charger.answer = None
+    refused, done, read = (await _file(hass, loaded))["events"]
+    assert refused["error"] == "RefusedError: awe: awe: tried to set api key"
+    assert (done["what"], "error" in done) == ("flexible_prices", False)
+    assert (read["what"], read["error"], read["times"]) == ("read", "ResponseError: HTTP 503, not JSON", 3)
+
+
+async def test_a_charger_that_does_not_give_everything_works_all_the_same(
+    hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fails(_: Charger) -> None:
+        raise ResponseError("too much")
+
+    monkeypatch.setattr(Charger, "read_everything", fails)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    for _ in range(7):
+        await config_entry.runtime_data.async_refresh()
+    event = config_entry.runtime_data.events.all()[0]
+    assert (event["what"], event["times"]) == ("read everything", 5)
+
+
+async def test_what_was_kept_goes_with_the_charger(
+    hass: HomeAssistant, loaded: MockConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    await hass.async_block_till_done()
+    kept = f"{DOMAIN}.firmware.{loaded.entry_id}"
+    assert "228.4" not in json.dumps(hass_storage[kept])
+    await hass.config_entries.async_remove(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert kept not in hass_storage
+
+
+async def test_a_firmware_that_breaks_the_reading_tells_what_it_changed(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    """The serial number and the cards have new names, so nothing can be read any more."""
+    charger.values["serial_no"] = charger.values.pop("sse")
+    charger.values |= {"fwv": "61.0", "eto": None, "cards": [{"n": "Ann", "e": 5}],
+                       "ocm": f"charger {SERIAL} updated"}
+    await loaded.runtime_data.async_refresh()
+    await hass.config_entries.async_reload(loaded.entry_id)
+    found = await _file(hass, loaded)
+    assert (found["entry"]["state"], found["entry"]["reason"]) == ("setup_retry", "no_values")
+    assert "no serial number" in found["problems_now"]["reading"]
+    change = found["changed_since_the_firmware_before"]
+    assert (change["from"], change["to"]) == ("59.4", "61.0")
+    assert (change["new"], change["gone"]) == (["ocm", "serial_no"], ["sse"])
+    assert change["changed"] == {
+        "cards": "list of object of cardId, energy, name -> list of object of e, n"}
+    assert change["no_value_now"] == ["eto"]
+    assert found["forms_of_what_is_private"]["cards"] == "list of object of e, n"
+    assert SERIAL not in json.dumps(found) and "Ann" not in json.dumps(found)
+    assert "sse" not in found["values"]
+
+
+async def test_a_value_that_comes_some_time_after_the_update_is_told_too(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    charger.values |= {"fwv": "61.0", "amp": None}
+    await loaded.runtime_data.async_refresh()
+    charger.values["amp"] = "16"
+    found = await _file(hass, loaded)
+    assert found["firmware_changes"][0]["no_value_now"] == ["amp"]
+    assert found["changed_since_the_firmware_before"]["changed"] == {"amp": "number -> text"}
+
+
+async def test_nothing_is_said_of_a_firmware_before_when_none_was_seen(
+    hass: HomeAssistant, loaded: MockConfigEntry, config_entry: MockConfigEntry
+) -> None:
+    assert (await _file(hass, loaded))["changed_since_the_firmware_before"] is None
+    await async_remove_history(hass, loaded.entry_id)
+    assert (await _file(hass, loaded))["changed_since_the_firmware_before"] is None
+
+
+@pytest.mark.parametrize(("said", "kept"), [
+    ("fna: failed: my-secret (my-secret)", "fna: failed: ..."),
+    ('fna: failed ("my-secret")', "fna: failed"), ("fna: failed ()", "fna: failed"),
+    ("fna: failed", "fna: failed")])
+def test_what_was_sent_is_taken_out_of_what_the_charger_said(said: str, kept: str) -> None:
+    events = Events()
+    events.add("name", said)
+    assert events.all()[0]["error"] == kept

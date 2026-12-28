@@ -4,14 +4,21 @@ The Home Assistant integration for go-e EV chargers, built on the library `goe_c
 
 ## This integration
 
-- It only reads the charger.
+- Everything the library can set and read is an entity, made from the library's tables: a new setting
+  there needs only its name and icon here. What most owners use is enabled; the rest is disabled
+  until its owner enables it. Nothing the charger has is left out in silence: the README says what
+  cannot be set, and why.
+- A control shows what the charger says after it was set, never what was asked for. What goes
+  wrong is an error.
+- What can hold a password is set under Configure. It is no entity and no action, as the recorder
+  keeps the states and calls of those.
 - What a value means, what the charger is doing and what is private are decided in the library. The
   integration shows it; it calculates nothing of its own.
 - The charger's plan is shown as the charger gives it. Never fill a gap in it with a guess.
 - When the charger does not answer, every entity is unavailable. The last reading is never shown
   as the present one: an old meter reading makes Home Assistant count the whole meter again.
 - Private Home Assistant methods and names are not used.
-- The tests run the real library against its simulated charger. The live test reads a real one:
+- The tests run the real library against its simulated charger. The live test only reads a real one:
   `GOE_HOST=<address> pytest tests/test_live_charger.py -s`.
 
 <!-- BEGIN HairingX/workflows: shared; edit it there -->

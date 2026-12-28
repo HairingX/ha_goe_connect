@@ -2,13 +2,54 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any, cast
+
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import EntityDescription
+from homeassistant.helpers.typing import ConfigType
 
+from .binary_sensor import BINARY_SENSORS
+from .button import BUTTON_DESCRIPTIONS
+from .const import DOMAIN
 from .coordinator import GoeConfigEntry, GoeCoordinator
+from .history import async_remove_history
 from .mapping import async_remove_mapping
+from .number import NUMBER_DESCRIPTIONS
+from .select import SELECT_DESCRIPTIONS
+from .sensor import SENSORS
+from .services import async_setup_services
+from .switch import SWITCH_DESCRIPTIONS
+from .text import TEXT_DESCRIPTIONS
+from .time import TIME_DESCRIPTIONS
+from .update import FIRMWARE
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
+    Platform.BINARY_SENSOR: BINARY_SENSORS,
+    Platform.BUTTON: BUTTON_DESCRIPTIONS,
+    Platform.NUMBER: NUMBER_DESCRIPTIONS,
+    Platform.SELECT: SELECT_DESCRIPTIONS,
+    Platform.SENSOR: SENSORS,
+    Platform.SWITCH: SWITCH_DESCRIPTIONS,
+    Platform.TEXT: TEXT_DESCRIPTIONS,
+    Platform.TIME: TIME_DESCRIPTIONS,
+    Platform.UPDATE: [FIRMWARE],
+}
+"""All the entities a charger can have."""
+
+PLATFORMS = list(DESCRIBED)
+
+# Home Assistant's own type of a schema is not complete.
+CONFIG_SCHEMA: Any = cast(Any, cv).config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Add the integration's actions."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
@@ -16,8 +57,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
     coordinator = GoeCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    _remove_unknown_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _remove_unknown_entities(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
+    """Remove the entities this version no longer has, which would stay as unavailable."""
+    registry = er.async_get(hass)
+    for found in er.async_entries_for_config_entry(registry, entry.entry_id):
+        key = found.unique_id.removeprefix(f"{entry.runtime_data.serial}_")
+        if key not in {each.key for each in DESCRIBED[Platform(found.domain)]}:
+            registry.async_remove(found.entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
@@ -26,5 +77,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Remove what the mapping guide stored."""
+    """Remove what the mapping guide and the diagnostics stored."""
     await async_remove_mapping(hass, entry.entry_id)
+    await async_remove_history(hass, entry.entry_id)

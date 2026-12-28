@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from goe_connect import ChargingStatus, Reading
+from goe_connect import DETAILS, ChargingStatus, Detail, Kind, Reading
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -16,9 +16,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity
+from .entity import GoeEntity, add_those_found, numbered
 
 PARALLEL_UPDATES = 0
+
+CONNECTIONS = frozenset({"mqtt_connected", "ocpp_connected"})
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,6 +28,28 @@ class GoeBinarySensorDescription(BinarySensorEntityDescription):
     """A binary sensor, and how it is read."""
 
     value: Callable[[Reading], bool | None]
+    exists: Callable[[Reading], bool] = lambda _: True
+    """Whether this charger has it at all."""
+
+
+def _detail(detail: Detail) -> GoeBinarySensorDescription:
+    """One of the charger's less used values."""
+    key, placeholders = numbered(detail.name)
+
+    def value(reading: Reading) -> bool | None:
+        found = detail.read(reading.values)
+        return found if isinstance(found, bool) else None
+
+    return GoeBinarySensorDescription(
+        key=detail.name,
+        translation_key=key,
+        translation_placeholders=placeholders,
+        device_class=BinarySensorDeviceClass.CONNECTIVITY if detail.name in CONNECTIONS else None,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        exists=lambda reading: detail.exists(reading.values),
+        value=value,
+    )
 
 
 BINARY_SENSORS = (
@@ -55,6 +79,7 @@ BINARY_SENSORS = (
         entity_registry_enabled_default=False,
         value=lambda reading: reading.state.offers_power,
     ),
+    *(_detail(detail) for detail in DETAILS if detail.kind is Kind.YES_NO),
 )
 
 
@@ -63,8 +88,9 @@ async def async_setup_entry(
     entry: GoeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the charger's binary sensors."""
-    async_add_entities(GoeBinarySensor(entry.runtime_data, each) for each in BINARY_SENSORS)
+    """Add the binary sensors this charger has."""
+    add_those_found(entry, async_add_entities, BINARY_SENSORS,
+                    lambda sensor, reading: sensor.exists(reading), GoeBinarySensor)
 
 
 class GoeBinarySensor(GoeEntity, BinarySensorEntity):

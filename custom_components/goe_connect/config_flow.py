@@ -4,13 +4,24 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import probatio
-from goe_connect import CannotConnectError, GoeError, ValueChange, unnamed
+from goe_connect import (
+    PRIVATE_TEXTS,
+    CannotConnectError,
+    GoeError,
+    NotAChargerError,
+    NotPossibleError,
+    NotTakenError,
+    RefusedError,
+    ValueChange,
+    unnamed,
+)
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import selector
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
@@ -28,6 +39,22 @@ from .mapping import Values, async_add_note, found_changes, made_test, shown_val
 _LOGGER = logging.getLogger(__name__)
 
 SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str})
+
+CLEAR: Final = "clear"
+"""The connections to empty: a form cannot tell an emptied field from one left alone."""
+
+# Home Assistant's own type of a selector is not complete.
+HIDDEN: Any = cast(Any, selector).TextSelector(
+    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
+
+CONNECTION_SCHEMA = probatio.Schema({
+    **{probatio.Optional(setting.name): str if "topic" in setting.name else HIDDEN
+       for setting in PRIVATE_TEXTS},
+    probatio.Optional(CLEAR, default=list): cast(Any, selector).SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[setting.name for setting in PRIVATE_TEXTS], multiple=True,
+            translation_key="connection")),
+})
 
 WHAT: Final = "what"
 VALUE: Final = "value"
@@ -55,6 +82,9 @@ async def _identify(hass: HomeAssistant, host: str) -> FoundCharger | str:
     except CannotConnectError as err:
         _LOGGER.debug("No charger answers at %s: %s", charger.host, err)
         return "cannot_connect"
+    except NotAChargerError as err:
+        _LOGGER.debug("No charger at %s: %s", charger.host, err)
+        return "not_a_charger"
     except GoeError as err:
         _LOGGER.debug("No charger's values at %s: %s", charger.host, err)
         return "no_values"
@@ -160,8 +190,8 @@ def _lines(texts: list[str]) -> str:
 
 
 class GoeOptionsFlow(OptionsFlowWithReload):
-    """The settings, and a guide that finds out what the charger's values mean. The guide only
-    reads the charger."""
+    """The settings, the charger's connections, and a guide that finds out what its values mean.
+    The guide only reads the charger."""
 
     def __init__(self) -> None:
         """A flow in which nothing has been read yet."""
@@ -175,8 +205,9 @@ class GoeOptionsFlow(OptionsFlowWithReload):
         """The values that go with what was kept last, as shown."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose between the settings and the guide."""
-        return self.async_show_menu(step_id="init", menu_options=["settings", "map"])
+        """Choose what to do."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["settings", "connection", "map"])
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -193,6 +224,48 @@ class GoeOptionsFlow(OptionsFlowWithReload):
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
         )
+
+    async def async_step_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Set the charger's servers and groups, which can hold passwords.
+
+        They are sent to the charger and kept nowhere else: an entity's state and an action's
+        fields would both be stored by the recorder.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            cleared: list[str] = user_input.pop(CLEAR)
+            errors = {name: "set_and_cleared" for name in cleared if name in user_input}
+            wanted = user_input | dict.fromkeys(cleared, "")
+            if not wanted:
+                errors = {"base": "nothing_to_set"}
+            if not errors:
+                errors = await self._set_connection(wanted)
+            if not errors:
+                return self.async_abort(reason="connection_set")
+        return self.async_show_form(
+            step_id="connection", data_schema=CONNECTION_SCHEMA, errors=errors)
+
+    async def _set_connection(self, wanted: dict[str, str]) -> dict[str, str]:
+        """Set each of `wanted`; what went wrong, by the field it went wrong for."""
+        entry: GoeConfigEntry = self.config_entry
+        charger = new_charger(self.hass, entry.data[CONF_HOST])
+        errors: dict[str, str] = {}
+        for setting in PRIVATE_TEXTS:
+            if setting.name not in wanted:
+                continue
+            try:
+                await charger.set(setting, wanted[setting.name])
+            except NotPossibleError as err:
+                errors[setting.name] = err.reason
+            except RefusedError:
+                errors[setting.name] = "refused"
+            except NotTakenError:
+                errors[setting.name] = "not_taken"
+            except GoeError:
+                return errors | {"base": "cannot_connect"}
+        return errors
 
     # ------------------------------------------------------------------------------- the guide
 

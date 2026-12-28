@@ -6,6 +6,57 @@
         "state": {
           "on": "mdi:power-plug"
         }
+      },
+      "adapter": {
+        "default": "mdi:power-plug"
+      },
+      "one_phase": {
+        "default": "mdi:sine-wave"
+      },
+      "test_charging_done": {
+        "default": "mdi:test-tube"
+      },
+      "mqtt_started": {
+        "default": "mdi:broadcast"
+      },
+      "mqtt_connected": {
+        "default": "mdi:broadcast"
+      },
+      "ocpp_started": {
+        "default": "mdi:server-network"
+      },
+      "ocpp_connected": {
+        "default": "mdi:server-network"
+      },
+      "ocpp_accepted": {
+        "default": "mdi:server-network"
+      },
+      "grid_protected": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "input_protected": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "under_frequency_control": {
+        "default": "mdi:sine-wave"
+      },
+      "under_voltage_control": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "slow_start": {
+        "default": "mdi:trending-up"
+      },
+      "failsafe": {
+        "default": "mdi:shield-half-full"
+      },
+      "phase_after_contactor": {
+        "default": "mdi:electric-switch-closed"
+      },
+      "phase_before_contactor": {
+        "default": "mdi:electric-switch"
+      },
+      "ground_check_off": {
+        "default": "mdi:earth-off"
       }
     },
     "sensor": {
@@ -34,11 +85,8 @@
       "planned_charging_time": {
         "default": "mdi:timer-outline"
       },
-      "ready_by": {
+      "planned_deadline": {
         "default": "mdi:clock-check-outline"
-      },
-      "mode": {
-        "default": "mdi:tune-variant"
       },
       "reason": {
         "default": "mdi:information-outline"
@@ -49,12 +97,640 @@
           "none": "mdi:check-circle-outline"
         }
       },
-      "wanted_energy": {
-        "default": "mdi:battery-arrow-up-outline"
-      },
       "restarts": {
         "default": "mdi:restart"
+      },
+      "temperature_current_limit": {
+        "default": "mdi:thermometer-alert"
+      },
+      "load_balancing_current": {
+        "default": "mdi:scale-balance"
+      },
+      "highest_power": {
+        "default": "mdi:speedometer"
+      },
+      "charging_time": {
+        "default": "mdi:timer-outline"
+      },
+      "adapter_current_limit": {
+        "default": "mdi:power-plug"
+      },
+      "unbalance_current_limit": {
+        "default": "mdi:sine-wave"
+      },
+      "solar_current_limit": {
+        "default": "mdi:solar-power"
+      },
+      "total_calibrated_energy": {
+        "default": "mdi:counter"
+      },
+      "session_calibrated_energy": {
+        "default": "mdi:counter"
+      },
+      "failsafe_countdown": {
+        "default": "mdi:timer-outline"
+      },
+      "average_power": {
+        "default": "mdi:chart-line"
+      },
+      "grid_power": {
+        "default": "mdi:transmission-tower"
+      },
+      "solar_power": {
+        "default": "mdi:solar-power"
+      },
+      "battery_power": {
+        "default": "mdi:home-battery-outline"
+      },
+      "average_grid_power": {
+        "default": "mdi:transmission-tower"
+      },
+      "average_solar_power": {
+        "default": "mdi:solar-power"
+      },
+      "average_battery_power": {
+        "default": "mdi:home-battery-outline"
+      },
+      "phases_in_use": {
+        "default": "mdi:sine-wave"
+      },
+      "activated_by": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "last_card": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "digital_input_states": {
+        "default": "mdi:electric-switch"
+      },
+      "wifi_errors": {
+        "default": "mdi:wifi-alert"
+      },
+      "session_solar_energy": {
+        "default": "mdi:solar-power"
+      },
+      "session_battery_energy": {
+        "default": "mdi:home-battery-outline"
+      },
+      "session_grid_energy": {
+        "default": "mdi:transmission-tower"
+      },
+      "session_other_energy": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "present_price": {
+        "default": "mdi:cash"
+      },
+      "voltage_n": {
+        "default": "mdi:sine-wave"
+      },
+      "power_n": {
+        "default": "mdi:flash-outline"
+      },
+      "power_factor": {
+        "default": "mdi:angle-acute"
+      },
+      "card_energy": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "charging_started": {
+        "default": "mdi:play-circle-outline"
+      },
+      "charging_stopped": {
+        "default": "mdi:stop-circle-outline"
+      },
+      "test_charging_started": {
+        "default": "mdi:test-tube"
+      },
+      "car_arrived": {
+        "default": "mdi:car-clock"
+      },
+      "reason_changed": {
+        "default": "mdi:clock-edit-outline"
+      },
+      "button_pressed": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "phase_switched": {
+        "default": "mdi:sine-wave"
+      },
+      "card_read": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "wifi_failed": {
+        "default": "mdi:wifi-alert"
+      },
+      "cloud_failed": {
+        "default": "mdi:cloud-alert-outline"
+      },
+      "failsafe_current": {
+        "default": "mdi:shield-half-full"
+      },
+      "reconnection_highest_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "reconnection_lowest_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "under_frequency_start": {
+        "default": "mdi:sine-wave"
+      },
+      "under_frequency_stop": {
+        "default": "mdi:sine-wave"
+      },
+      "reconnection_highest_voltage": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "reconnection_lowest_voltage": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "under_voltage_threshold": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "reconnection_time": {
+        "default": "mdi:timer-outline"
+      },
+      "under_voltage_time": {
+        "default": "mdi:timer-outline"
+      },
+      "slow_start_rate": {
+        "default": "mdi:trending-up"
+      },
+      "cable_state": {
+        "default": "mdi:ev-plug-type2"
+      },
+      "lock_problem": {
+        "default": "mdi:lock-alert-outline"
+      },
+      "lock_in_use": {
+        "default": "mdi:lock-outline"
+      },
+      "wifi": {
+        "default": "mdi:wifi"
+      },
+      "solar_phase_wish": {
+        "default": "mdi:solar-power"
+      },
+      "ocpp_status": {
+        "default": "mdi:server-network"
+      },
+      "under_frequency_mode": {
+        "default": "mdi:sine-wave"
       }
+    },
+    "update": {
+      "firmware": {
+        "default": "mdi:cellphone-arrow-down"
+      }
+    },
+    "number": {
+      "energy_to_charge": {
+        "default": "mdi:battery-arrow-up-outline"
+      },
+      "energy_limit": {
+        "default": "mdi:battery-lock"
+      },
+      "price_limit": {
+        "default": "mdi:cash-lock"
+      },
+      "car_consumption": {
+        "default": "mdi:car-electric"
+      },
+      "led_brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "load_balancing_priority": {
+        "default": "mdi:priority-high"
+      },
+      "price_area": {
+        "default": "mdi:map-marker"
+      },
+      "modbus_port": {
+        "default": "mdi:ethernet"
+      },
+      "charging_current": {
+        "default": "mdi:current-ac"
+      },
+      "max_current": {
+        "default": "mdi:current-ac"
+      },
+      "min_current": {
+        "default": "mdi:current-ac"
+      },
+      "temporary_current": {
+        "default": "mdi:timer-outline"
+      },
+      "button_current": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "adapter_limit_1_phase": {
+        "default": "mdi:power-plug"
+      },
+      "adapter_limit_3_phase": {
+        "default": "mdi:power-plug"
+      },
+      "load_balancing_fallback": {
+        "default": "mdi:current-ac"
+      },
+      "load_balancing_static_limit": {
+        "default": "mdi:current-ac"
+      },
+      "load_balancing_dynamic_limit": {
+        "default": "mdi:current-ac"
+      },
+      "ocpp_fallback_current": {
+        "default": "mdi:current-ac"
+      },
+      "min_charging_time": {
+        "default": "mdi:timer-outline"
+      },
+      "min_pause": {
+        "default": "mdi:timer-pause-outline"
+      },
+      "min_charging_interval": {
+        "default": "mdi:timer-outline"
+      },
+      "phase_switch_interval": {
+        "default": "mdi:timer-outline"
+      },
+      "phase_switch_wish_time": {
+        "default": "mdi:timer-outline"
+      },
+      "phase_switch_pause": {
+        "default": "mdi:timer-pause-outline"
+      },
+      "simulated_unplugging_time": {
+        "default": "mdi:power-plug-off-outline"
+      },
+      "energy_mix_afterglow": {
+        "default": "mdi:timer-outline"
+      },
+      "delay_scheduler_start": {
+        "default": "mdi:shuffle-variant"
+      },
+      "delay_scheduler_stop": {
+        "default": "mdi:shuffle-variant"
+      },
+      "delay_price_start": {
+        "default": "mdi:shuffle-variant"
+      },
+      "delay_price_stop": {
+        "default": "mdi:shuffle-variant"
+      },
+      "delay_after_outage": {
+        "default": "mdi:shuffle-variant"
+      },
+      "delay_after_plugging": {
+        "default": "mdi:shuffle-variant"
+      },
+      "activation_timeout": {
+        "default": "mdi:timer-lock-outline"
+      },
+      "ocpp_heartbeat": {
+        "default": "mdi:heart-pulse"
+      },
+      "ocpp_meter_interval": {
+        "default": "mdi:timer-outline"
+      },
+      "ocpp_clock_interval": {
+        "default": "mdi:clock-outline"
+      },
+      "time_zone_offset": {
+        "default": "mdi:map-clock-outline"
+      },
+      "solar_start_power": {
+        "default": "mdi:solar-power"
+      },
+      "solar_grid_target": {
+        "default": "mdi:transmission-tower"
+      },
+      "solar_priority_offset": {
+        "default": "mdi:solar-power"
+      },
+      "solar_stop_hysteresis": {
+        "default": "mdi:solar-power"
+      },
+      "solar_phase_hysteresis": {
+        "default": "mdi:solar-power"
+      },
+      "solar_three_phase_level": {
+        "default": "mdi:solar-power"
+      },
+      "zero_feed_in_offset": {
+        "default": "mdi:transmission-tower-export"
+      }
+    },
+    "switch": {
+      "flexible_prices": {
+        "default": "mdi:cash-clock"
+      },
+      "cheap_top_up": {
+        "default": "mdi:battery-plus-outline"
+      },
+      "solar_surplus": {
+        "default": "mdi:solar-power"
+      },
+      "zero_feed_in": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "clear_solar_data": {
+        "default": "mdi:solar-power"
+      },
+      "charge_pause_allowed": {
+        "default": "mdi:pause-circle-outline"
+      },
+      "simulate_unplugging": {
+        "default": "mdi:power-plug-off-outline"
+      },
+      "always_simulate_unplugging": {
+        "default": "mdi:power-plug-off-outline"
+      },
+      "unlock_at_power_outage": {
+        "default": "mdi:lock-open-outline"
+      },
+      "led_energy_saving": {
+        "default": "mdi:led-off"
+      },
+      "load_balancing": {
+        "default": "mdi:scale-balance"
+      },
+      "load_balancing_protected": {
+        "default": "mdi:shield-outline"
+      },
+      "cloud": {
+        "default": "mdi:cloud-outline"
+      },
+      "hotspot_off_with_cloud": {
+        "default": "mdi:wifi-off"
+      },
+      "internet_time": {
+        "default": "mdi:clock-check-outline"
+      },
+      "energy_set_in_kwh": {
+        "default": "mdi:alpha-k-box-outline"
+      },
+      "digital_input": {
+        "default": "mdi:electric-switch"
+      },
+      "digital_input_inverted": {
+        "default": "mdi:electric-switch"
+      },
+      "digital_input_one_phase": {
+        "default": "mdi:electric-switch"
+      },
+      "tamper_protection": {
+        "default": "mdi:shield-alert-outline"
+      },
+      "send_card_numbers": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "mqtt": {
+        "default": "mdi:broadcast"
+      },
+      "mqtt_skip_verification": {
+        "default": "mdi:shield-off-outline"
+      },
+      "mqtt_skip_name_check": {
+        "default": "mdi:shield-off-outline"
+      },
+      "mqtt_known_authorities": {
+        "default": "mdi:certificate-outline"
+      },
+      "mqtt_read_only": {
+        "default": "mdi:broadcast"
+      },
+      "mqtt_discovery": {
+        "default": "mdi:broadcast"
+      },
+      "modbus": {
+        "default": "mdi:ethernet"
+      },
+      "modbus_swap_bytes": {
+        "default": "mdi:swap-horizontal"
+      },
+      "modbus_swap_registers": {
+        "default": "mdi:swap-horizontal"
+      },
+      "ocpp": {
+        "default": "mdi:server-network"
+      },
+      "ocpp_skip_verification": {
+        "default": "mdi:shield-off-outline"
+      },
+      "ocpp_skip_name_check": {
+        "default": "mdi:shield-off-outline"
+      },
+      "ocpp_known_authorities": {
+        "default": "mdi:certificate-outline"
+      },
+      "ocpp_rotate_phases": {
+        "default": "mdi:rotate-3d-variant"
+      },
+      "ocpp_local_list": {
+        "default": "mdi:format-list-bulleted"
+      },
+      "ocpp_authorize_offline": {
+        "default": "mdi:server-network-off"
+      },
+      "ocpp_unknown_offline": {
+        "default": "mdi:server-network-off"
+      },
+      "ocpp_same_card_stops": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "ocpp_stop_at_restart": {
+        "default": "mdi:restart-alert"
+      },
+      "ocpp_remote_log": {
+        "default": "mdi:text-box-outline"
+      },
+      "old_http_api": {
+        "default": "mdi:api"
+      }
+    },
+    "select": {
+      "mode": {
+        "default": "mdi:tune-variant"
+      },
+      "force": {
+        "default": "mdi:play-pause"
+      },
+      "phases": {
+        "default": "mdi:sine-wave"
+      },
+      "cable_lock": {
+        "default": "mdi:lock-outline"
+      },
+      "access": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "button_changes_current": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "button_starts_charging": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "button_resets_hotspot": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "solar_rounding": {
+        "default": "mdi:solar-power"
+      },
+      "load_balancing_type": {
+        "default": "mdi:scale-balance"
+      },
+      "phase_order": {
+        "default": "mdi:sine-wave"
+      },
+      "summer_time": {
+        "default": "mdi:sun-clock-outline"
+      },
+      "ocpp_meter_values": {
+        "default": "mdi:counter"
+      },
+      "iso_15118": {
+        "default": "mdi:car-connected"
+      },
+      "schedule_weekdays": {
+        "default": "mdi:calendar-clock"
+      },
+      "schedule_saturday": {
+        "default": "mdi:calendar-clock"
+      },
+      "schedule_sunday": {
+        "default": "mdi:calendar-clock"
+      }
+    },
+    "time": {
+      "ready_by": {
+        "default": "mdi:clock-check-outline"
+      },
+      "schedule_weekdays_1_begin": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_weekdays_1_end": {
+        "default": "mdi:clock-end"
+      },
+      "schedule_weekdays_2_begin": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_weekdays_2_end": {
+        "default": "mdi:clock-end"
+      },
+      "schedule_saturday_1_begin": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_saturday_1_end": {
+        "default": "mdi:clock-end"
+      },
+      "schedule_saturday_2_begin": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_saturday_2_end": {
+        "default": "mdi:clock-end"
+      },
+      "schedule_sunday_1_begin": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_sunday_1_end": {
+        "default": "mdi:clock-end"
+      },
+      "schedule_sunday_2_begin": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_sunday_2_end": {
+        "default": "mdi:clock-end"
+      }
+    },
+    "text": {
+      "name": {
+        "default": "mdi:rename-outline"
+      },
+      "car_type": {
+        "default": "mdi:car-electric"
+      },
+      "time_zone_name": {
+        "default": "mdi:map-clock-outline"
+      },
+      "ocpp_tariff_text": {
+        "default": "mdi:text-box-outline"
+      },
+      "card_name": {
+        "default": "mdi:card-account-details-outline"
+      },
+      "colour_idle": {
+        "default": "mdi:palette-outline"
+      },
+      "colour_waiting": {
+        "default": "mdi:palette-outline"
+      },
+      "colour_charging": {
+        "default": "mdi:palette-outline"
+      },
+      "colour_finished": {
+        "default": "mdi:palette-outline"
+      }
+    },
+    "button": {
+      "activate": {
+        "default": "mdi:card-account-details-star-outline"
+      },
+      "end_activation": {
+        "default": "mdi:card-off-outline"
+      },
+      "card_activate": {
+        "default": "mdi:card-account-details-star-outline"
+      },
+      "end_pause": {
+        "default": "mdi:play-circle-outline"
+      },
+      "end_delay_scheduler_start": {
+        "default": "mdi:debug-step-over"
+      },
+      "end_delay_scheduler_stop": {
+        "default": "mdi:debug-step-over"
+      },
+      "end_delay_price_start": {
+        "default": "mdi:debug-step-over"
+      },
+      "end_delay_price_stop": {
+        "default": "mdi:debug-step-over"
+      },
+      "end_delay_after_outage": {
+        "default": "mdi:debug-step-over"
+      },
+      "end_delay_after_plugging": {
+        "default": "mdi:debug-step-over"
+      },
+      "set_clock": {
+        "default": "mdi:clock-check-outline"
+      },
+      "card_learn": {
+        "default": "mdi:card-plus-outline"
+      },
+      "card_delete": {
+        "default": "mdi:card-remove-outline"
+      },
+      "card_reset_energy": {
+        "default": "mdi:counter"
+      },
+      "restart": {
+        "default": "mdi:restart"
+      }
+    }
+  },
+  "services": {
+    "send_power": {
+      "service": "mdi:solar-power"
+    },
+    "get_schedule": {
+      "service": "mdi:calendar-search"
+    },
+    "set_schedule": {
+      "service": "mdi:calendar-edit"
+    },
+    "delete_schedule": {
+      "service": "mdi:calendar-remove"
     }
   }
 }
