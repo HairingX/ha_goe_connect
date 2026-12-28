@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from goe_connect import TEXTS, Reading, TextSetting
@@ -56,7 +57,13 @@ class GoeText(GoeEntity, TextEntity):
 
     def show(self, reading: Reading) -> None:
         """Take over what `reading` says of this text."""
-        self._attr_native_value = self._setting.read(reading.values)
+        value = self._setting.read(reading.values)
+        self._attr_native_value = value
+        # Home Assistant refuses to show a text outside its limits, so one the charger already has
+        # widens them.
+        fits = value is None or re.fullmatch(self._setting.pattern, value) is not None
+        self._attr_pattern = self._setting.pattern if fits else None
+        self._attr_native_max = max(self._setting.longest, len(value or ""))
 
     async def async_set_value(self, value: str) -> None:
         """Set the charger to `value`."""

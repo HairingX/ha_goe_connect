@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Tilføj en go-e-lader",
-        "description": "Laderen bliver kun aflæst. Der bliver ikke ændret noget på den.",
+        "description": "Der bliver ikke ændret noget på laderen ved at tilføje den.",
         "data": {
           "host": "Adresse"
         },
@@ -123,13 +123,15 @@
           "ocpp_server": "OCPP-server",
           "ocpp_card": "OCPP-kortnummer",
           "load_balancing_group": "Gruppe til lastfordeling",
-          "own_topics": "Gå tilbage til laderens egne MQTT-emner"
+          "clear": "Tøm disse"
         },
         "data_description": {
-          "mqtt_server": "Med bruger og adgangskode, for eksempel mqtt://bruger:kode@192.0.2.20:1883. Skriv @ i en adgangskode som %40.",
+          "mqtt_server": "Med bruger og adgangskode, for eksempel mqtt://bruger:kode@192.0.2.20:1883. Laderen kan ikke bruge en adgangskode med @ i.",
+          "mqtt_topic": "Det skal slutte med /, for eksempel garage/.",
           "ocpp_server": "For eksempel wss://example.com/charger.",
           "ocpp_card": "Sendes, når opladningen starter uden kort.",
-          "load_balancing_group": "Den samme for alle ladere, der deler strømmen."
+          "load_balancing_group": "Den samme for alle ladere, der deler strømmen.",
+          "clear": "Så har laderen ingen. For emnerne bruger den sine egne."
         }
       }
     },
@@ -137,6 +139,8 @@
       "cannot_connect": "Laderen svarede ikke. Prøv igen.",
       "nothing_to_set": "Udfyld mindst ét felt.",
       "wrong_form": "Det har ikke den rigtige form.",
+      "too_long": "Det er længere, end laderen har plads til.",
+      "set_and_cleared": "Enten skriv det eller tøm det, ikke begge dele.",
       "refused": "Laderen sagde nej.",
       "not_taken": "Laderen sagde ja, men ændrede sig ikke."
     },
@@ -159,12 +163,6 @@
       },
       "one_phase": {
         "name": "Kun én fase"
-      },
-      "digital_input_active": {
-        "name": "Digital indgang aktiv"
-      },
-      "test_charging": {
-        "name": "Prøveladning"
       },
       "test_charging_done": {
         "name": "Prøveladning færdig"
@@ -346,6 +344,27 @@
       "highest_power": {
         "name": "Højeste målte effekt"
       },
+      "charging_time": {
+        "name": "Ladetid"
+      },
+      "adapter_current_limit": {
+        "name": "Strømgrænse efter adapter"
+      },
+      "unbalance_current_limit": {
+        "name": "Strømgrænse efter skæve faser"
+      },
+      "solar_current_limit": {
+        "name": "Strømgrænse efter solstrøm"
+      },
+      "total_calibrated_energy": {
+        "name": "Kalibreret energi i alt"
+      },
+      "session_calibrated_energy": {
+        "name": "Kalibreret energi siden tilslutning"
+      },
+      "failsafe_countdown": {
+        "name": "Sikkerhedsgrænse: nedtælling"
+      },
       "average_power": {
         "name": "Gennemsnitlig effekt"
       },
@@ -371,10 +390,13 @@
         "name": "Faser i brug"
       },
       "activated_by": {
-        "name": "Aktiveret af kort nummer"
+        "name": "Aktiveret af kortnummer"
       },
       "last_card": {
-        "name": "Seneste kort nummer"
+        "name": "Seneste kortnummer"
+      },
+      "digital_input_states": {
+        "name": "Digitale indganges tilstand"
       },
       "wifi_errors": {
         "name": "Wi-Fi-fejl"
@@ -412,8 +434,11 @@
       "charging_stopped": {
         "name": "Opladning stoppet"
       },
+      "test_charging_started": {
+        "name": "Prøveladning startet"
+      },
       "car_arrived": {
-        "name": "Bilens seneste tilstandsskift"
+        "name": "Bil sidst tilsluttet"
       },
       "reason_changed": {
         "name": "Årsag sidst ændret"
@@ -469,7 +494,6 @@
       "cable_state": {
         "name": "Kabel",
         "state": {
-          "unknown": "Ukendt",
           "unlocked": "Låst op",
           "unlock_failed": "Kunne ikke låse op",
           "locked": "Låst",
@@ -506,7 +530,8 @@
           "disconnected": "Afbrudt",
           "connecting": "Forbinder",
           "disconnecting": "Afbryder",
-          "no_module": "Intet Wi-Fi-modul"
+          "no_module": "Intet Wi-Fi-modul",
+          "waiting_for_address": "Venter på en adresse"
         }
       },
       "solar_phase_wish": {
@@ -527,7 +552,7 @@
           "suspended_by_car": "Sat på pause af bilen",
           "finishing": "Afslutter",
           "reserved": "Reserveret",
-          "unavailable": "Ude af drift",
+          "out_of_service": "Ude af drift",
           "faulted": "Fejl"
         }
       },
@@ -562,9 +587,6 @@
       },
       "load_balancing_priority": {
         "name": "Lastfordeling: prioritet"
-      },
-      "phase_mapping": {
-        "name": "Fase {number} er forbundet til"
       },
       "price_area": {
         "name": "Prisområdets nummer"
@@ -668,8 +690,8 @@
       "solar_grid_target": {
         "name": "Solstrøm: ønsket effekt fra nettet"
       },
-      "solar_battery_priority": {
-        "name": "Solstrøm: batteriets fortrin"
+      "solar_priority_offset": {
+        "name": "Solstrøm: forskydning af fortrin"
       },
       "solar_stop_hysteresis": {
         "name": "Solstrøm: margen før stop"
@@ -738,6 +760,9 @@
       },
       "digital_input_inverted": {
         "name": "Digital indgang omvendt"
+      },
+      "digital_input_one_phase": {
+        "name": "Digital indgang til én fase"
       },
       "tamper_protection": {
         "name": "Sabotagebeskyttelse"
@@ -892,6 +917,17 @@
           "dynamic": "Dynamisk"
         }
       },
+      "phase_order": {
+        "name": "Fasernes rækkefølge",
+        "state": {
+          "1_2_3": "L1, L2, L3",
+          "1_3_2": "L1, L3, L2",
+          "2_1_3": "L2, L1, L3",
+          "2_3_1": "L2, L3, L1",
+          "3_1_2": "L3, L1, L2",
+          "3_2_1": "L3, L2, L1"
+        }
+      },
       "summer_time": {
         "name": "Sommertid",
         "state": {
@@ -1021,6 +1057,12 @@
       "activate": {
         "name": "Aktivér opladning"
       },
+      "end_activation": {
+        "name": "Afslut aktiveringen"
+      },
+      "card_activate": {
+        "name": "Aktivér opladning med kort {number}"
+      },
       "end_pause": {
         "name": "Afslut pausen"
       },
@@ -1069,20 +1111,72 @@
     "other_charger": {
       "message": "Det er en anden lader, der svarer på {host}. Skift adressen på denne."
     },
-    "not_possible": {
-      "message": "Laderen kan ikke indstilles til det. {why}"
+    "out_of_range": {
+      "message": "Det skal være fra {low} til {high}."
+    },
+    "not_whole": {
+      "message": "Det skal være et helt tal."
+    },
+    "no_choice": {
+      "message": "Det er ikke en af valgmulighederne."
+    },
+    "whole_minutes": {
+      "message": "Ladetimeren har kun hele minutter."
+    },
+    "wrong_form": {
+      "message": "Det har ikke den rigtige form."
+    },
+    "too_long": {
+      "message": "Det er længere, end laderen har plads til."
+    },
+    "overruled": {
+      "message": "Laderens nye ladetimer har regler, så denne har ingen virkning. Brug i stedet handlingen til at sætte en regel."
+    },
+    "not_there": {
+      "message": "Laderen har det ikke."
     },
     "refused": {
       "message": "Laderen sagde nej: {why}"
     },
     "not_taken": {
-      "message": "Laderen sagde ja, men ændrede sig ikke. {why}"
+      "message": "Laderen sagde ja, men gjorde det ikke."
+    }
+  },
+  "selector": {
+    "connection": {
+      "options": {
+        "mqtt_server": "MQTT-server",
+        "mqtt_topic": "MQTT-emne",
+        "mqtt_discovery_topic": "MQTT-emne, hvor laderen melder sig til Home Assistant",
+        "ocpp_server": "OCPP-server",
+        "ocpp_card": "OCPP-kortnummer",
+        "load_balancing_group": "Gruppe til lastfordeling"
+      }
+    },
+    "weekdays": {
+      "options": {
+        "monday": "Mandag",
+        "tuesday": "Tirsdag",
+        "wednesday": "Onsdag",
+        "thursday": "Torsdag",
+        "friday": "Fredag",
+        "saturday": "Lørdag",
+        "sunday": "Søndag"
+      }
+    },
+    "schedule": {
+      "options": {
+        "allow": "Lad i tidsrummene",
+        "block": "Lad ikke i tidsrummene",
+        "allow_from_grid": "Lad fra nettet i tidsrummene",
+        "block_from_grid": "Lad ikke fra nettet i tidsrummene"
+      }
     }
   },
   "services": {
     "send_power": {
       "name": "Send husets effekt",
-      "description": "Fortæller laderen husets effekt lige nu, så den kan lade med overskud af solstrøm. Send den cirka hvert 5. sekund. Laderen glemmer den efter cirka 10.",
+      "description": "Fortæller laderen husets effekt lige nu, så den kan lade med overskud af solstrøm. Send den cirka hvert 5. sekund, og send 0 fra nettet, når du stopper.",
       "fields": {
         "config_entry_id": {
           "name": "Lader",
@@ -1099,6 +1193,64 @@
         "battery": {
           "name": "Fra husbatteriet",
           "description": "Under 0, mens det lader."
+        }
+      }
+    },
+    "get_schedule": {
+      "name": "Hent tidsplanen",
+      "description": "Giver reglerne i ladetimeren fra firmware 60 og nyere.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lader",
+          "description": "Kun nødvendig med mere end én lader."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Sæt en regel i tidsplanen",
+      "description": "Tilføjer eller ændrer én regel i ladetimeren fra firmware 60 og nyere.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lader",
+          "description": "Kun nødvendig med mere end én lader."
+        },
+        "number": {
+          "name": "Nummer",
+          "description": "Hvilken regel. Ét mere, end der er, tilføjer den."
+        },
+        "enabled": {
+          "name": "Slået til",
+          "description": "Om reglen gælder."
+        },
+        "days": {
+          "name": "Dage",
+          "description": "De dage, den starter på."
+        },
+        "begin": {
+          "name": "Fra",
+          "description": "Hvornår den begynder."
+        },
+        "end": {
+          "name": "Til",
+          "description": "Hvornår den slutter."
+        },
+        "charging": {
+          "name": "Opladning",
+          "description": "Hvad laderen gør i det tidsrum."
+        }
+      }
+    },
+    "delete_schedule": {
+      "name": "Slet en regel i tidsplanen",
+      "description": "Fjerner én regel. De følgende rykker én op.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lader",
+          "description": "Kun nødvendig med mere end én lader."
+        },
+        "number": {
+          "name": "Nummer",
+          "description": "Hvilken regel."
         }
       }
     }

@@ -11,6 +11,7 @@ from goe_connect import (
     PRIVATE_TEXTS,
     CannotConnectError,
     GoeError,
+    NotPossibleError,
     NotTakenError,
     RefusedError,
     ValueChange,
@@ -38,8 +39,8 @@ _LOGGER = logging.getLogger(__name__)
 
 SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str})
 
-OWN_TOPICS: Final = "own_topics"
-"""Whether the charger's own MQTT topics are wanted: a form cannot tell an emptied field."""
+CLEAR: Final = "clear"
+"""The connections to empty: a form cannot tell an emptied field from one left alone."""
 
 # Home Assistant's own type of a selector is not complete.
 HIDDEN: Any = cast(Any, selector).TextSelector(
@@ -48,7 +49,10 @@ HIDDEN: Any = cast(Any, selector).TextSelector(
 CONNECTION_SCHEMA = probatio.Schema({
     **{probatio.Optional(setting.name): str if "topic" in setting.name else HIDDEN
        for setting in PRIVATE_TEXTS},
-    probatio.Optional(OWN_TOPICS, default=False): bool,
+    probatio.Optional(CLEAR, default=list): cast(Any, selector).SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[setting.name for setting in PRIVATE_TEXTS], multiple=True,
+            translation_key="connection")),
 })
 
 WHAT: Final = "what"
@@ -227,10 +231,13 @@ class GoeOptionsFlow(OptionsFlowWithReload):
         """
         errors: dict[str, str] = {}
         if user_input is not None:
-            wanted = {name: value for name, value in user_input.items() if name != OWN_TOPICS}
-            if user_input[OWN_TOPICS]:
-                wanted |= {setting.name: "" for setting in PRIVATE_TEXTS if setting.resets}
-            errors = await self._set_connection(wanted) if wanted else {"base": "nothing_to_set"}
+            cleared: list[str] = user_input.pop(CLEAR)
+            errors = {name: "set_and_cleared" for name in cleared if name in user_input}
+            wanted = user_input | dict.fromkeys(cleared, "")
+            if not wanted:
+                errors = {"base": "nothing_to_set"}
+            if not errors:
+                errors = await self._set_connection(wanted)
             if not errors:
                 return self.async_abort(reason="connection_set")
         return self.async_show_form(
@@ -246,8 +253,8 @@ class GoeOptionsFlow(OptionsFlowWithReload):
                 continue
             try:
                 await charger.set(setting, wanted[setting.name])
-            except ValueError:
-                errors[setting.name] = "wrong_form"
+            except NotPossibleError as err:
+                errors[setting.name] = err.reason
             except RefusedError:
                 errors[setting.name] = "refused"
             except NotTakenError:

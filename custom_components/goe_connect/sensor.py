@@ -286,7 +286,7 @@ MEASUREMENTS = frozenset({
     "average_battery_power", "average_grid_power", "average_power", "average_solar_power",
     "battery_power", "grid_power", "load_balancing_current", "phases_in_use", "power_factor_l1",
     "power_factor_l2", "power_factor_l3", "power_factor_n", "power_n", "present_price",
-    "solar_power", "voltage_n",
+    "solar_current_limit", "solar_power", "voltage_n",
 })
 """The details that go up and down. The other numbers are limits, or count energy or errors."""
 
@@ -302,19 +302,11 @@ def _state_class(detail: Detail) -> SensorStateClass | None:
 
 
 def _moment(detail: Detail) -> Callable[[Reading], datetime | None]:
-    """When something happened, held still while the charger speaks of the same moment."""
-    shown: datetime | None = None
+    """When something happened."""
 
     def value(reading: Reading) -> datetime | None:
-        nonlocal shown
         ago = detail.read(reading.values)
-        if ago is None:
-            shown = None
-        else:
-            now = dt_util.utcnow() - timedelta(seconds=float(ago))
-            if shown is None or abs(now - shown) > SAME_MOMENT:
-                shown = now
-        return shown
+        return None if ago is None else dt_util.utcnow() - timedelta(seconds=float(ago))
 
     return value
 
@@ -374,4 +366,8 @@ class GoeSensor(GoeEntity, SensorEntity):
 
     def show(self, reading: Reading) -> None:
         """Take over what `reading` says of this sensor."""
-        self._attr_native_value = self._value(reading)
+        value, shown = self._value(reading), self._attr_native_value
+        # A moment is held still while the charger speaks of the same one.
+        if not (isinstance(value, datetime) and isinstance(shown, datetime)
+                and abs(value - shown) <= SAME_MOMENT):
+            self._attr_native_value = value

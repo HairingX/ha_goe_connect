@@ -21,3 +21,71 @@ send_power:
           unit_of_measurement: W
     battery:
       selector: *watts
+get_schedule:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: goe_connect
+set_schedule:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: goe_connect
+    number:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    enabled:
+      default: true
+      selector:
+        boolean:
+    days:
+      required: true
+      selector:
+        select:
+          multiple: true
+          translation_key: weekdays
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    begin:
+      required: true
+      selector:
+        time:
+    end:
+      required: true
+      selector:
+        time:
+    charging:
+      required: true
+      selector:
+        select:
+          translation_key: schedule
+          options:
+            - allow
+            - block
+            - allow_from_grid
+            - block_from_grid
+delete_schedule:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: goe_connect
+    number:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box

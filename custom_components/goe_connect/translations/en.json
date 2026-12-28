@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Add a go-e charger",
-        "description": "The charger is only read. Nothing is changed on it.",
+        "description": "Adding the charger changes nothing on it.",
         "data": {
           "host": "Address"
         },
@@ -123,13 +123,15 @@
           "ocpp_server": "OCPP server",
           "ocpp_card": "OCPP card number",
           "load_balancing_group": "Load balancing group",
-          "own_topics": "Go back to the charger's own MQTT topics"
+          "clear": "Empty these"
         },
         "data_description": {
-          "mqtt_server": "With the user and password, such as mqtt://user:password@192.0.2.20:1883. Write @ in a password as %40.",
+          "mqtt_server": "With the user and password, such as mqtt://user:password@192.0.2.20:1883. The charger cannot use a password with @ in it.",
+          "mqtt_topic": "It has to end with /, such as garage/.",
           "ocpp_server": "Such as wss://example.com/charger.",
           "ocpp_card": "Sent when charging starts without a card.",
-          "load_balancing_group": "The same for all chargers that share the current."
+          "load_balancing_group": "The same for all chargers that share the current.",
+          "clear": "The charger then has none, or its own for the topics."
         }
       }
     },
@@ -137,6 +139,8 @@
       "cannot_connect": "The charger did not answer. Try again.",
       "nothing_to_set": "Fill in at least one field.",
       "wrong_form": "It does not have the right form.",
+      "too_long": "It is longer than the charger has room for.",
+      "set_and_cleared": "Either write it or empty it, not both.",
       "refused": "The charger said no.",
       "not_taken": "The charger said yes, but did not change."
     },
@@ -159,12 +163,6 @@
       },
       "one_phase": {
         "name": "One phase only"
-      },
-      "digital_input_active": {
-        "name": "Digital input active"
-      },
-      "test_charging": {
-        "name": "Test charging"
       },
       "test_charging_done": {
         "name": "Test charging done"
@@ -346,6 +344,27 @@
       "highest_power": {
         "name": "Highest power measured"
       },
+      "charging_time": {
+        "name": "Charging time"
+      },
+      "adapter_current_limit": {
+        "name": "Current limit by adapter"
+      },
+      "unbalance_current_limit": {
+        "name": "Current limit by unbalanced phases"
+      },
+      "solar_current_limit": {
+        "name": "Current limit by solar power"
+      },
+      "total_calibrated_energy": {
+        "name": "Total calibrated energy"
+      },
+      "session_calibrated_energy": {
+        "name": "Calibrated energy since connected"
+      },
+      "failsafe_countdown": {
+        "name": "Failsafe countdown"
+      },
       "average_power": {
         "name": "Average power"
       },
@@ -375,6 +394,9 @@
       },
       "last_card": {
         "name": "Last card number"
+      },
+      "digital_input_states": {
+        "name": "Digital input states"
       },
       "wifi_errors": {
         "name": "Wi-Fi errors"
@@ -412,8 +434,11 @@
       "charging_stopped": {
         "name": "Charging stopped"
       },
+      "test_charging_started": {
+        "name": "Test charging started"
+      },
       "car_arrived": {
-        "name": "Car last changed state"
+        "name": "Car last connected"
       },
       "reason_changed": {
         "name": "Reason last changed"
@@ -469,7 +494,6 @@
       "cable_state": {
         "name": "Cable",
         "state": {
-          "unknown": "Unknown",
           "unlocked": "Unlocked",
           "unlock_failed": "Could not unlock",
           "locked": "Locked",
@@ -506,7 +530,8 @@
           "disconnected": "Disconnected",
           "connecting": "Connecting",
           "disconnecting": "Disconnecting",
-          "no_module": "No Wi-Fi module"
+          "no_module": "No Wi-Fi module",
+          "waiting_for_address": "Waiting for an address"
         }
       },
       "solar_phase_wish": {
@@ -527,7 +552,7 @@
           "suspended_by_car": "Suspended by the car",
           "finishing": "Finishing",
           "reserved": "Reserved",
-          "unavailable": "Out of service",
+          "out_of_service": "Out of service",
           "faulted": "Faulted"
         }
       },
@@ -562,9 +587,6 @@
       },
       "load_balancing_priority": {
         "name": "Load balancing priority"
-      },
-      "phase_mapping": {
-        "name": "Phase {number} is wired to"
       },
       "price_area": {
         "name": "Price area number"
@@ -668,8 +690,8 @@
       "solar_grid_target": {
         "name": "Solar grid target"
       },
-      "solar_battery_priority": {
-        "name": "Solar battery priority"
+      "solar_priority_offset": {
+        "name": "Solar priority offset"
       },
       "solar_stop_hysteresis": {
         "name": "Solar stop hysteresis"
@@ -738,6 +760,9 @@
       },
       "digital_input_inverted": {
         "name": "Digital input inverted"
+      },
+      "digital_input_one_phase": {
+        "name": "Digital input for one phase"
       },
       "tamper_protection": {
         "name": "Tamper protection"
@@ -892,6 +917,17 @@
           "dynamic": "Dynamic"
         }
       },
+      "phase_order": {
+        "name": "Order of the phases",
+        "state": {
+          "1_2_3": "L1, L2, L3",
+          "1_3_2": "L1, L3, L2",
+          "2_1_3": "L2, L1, L3",
+          "2_3_1": "L2, L3, L1",
+          "3_1_2": "L3, L1, L2",
+          "3_2_1": "L3, L2, L1"
+        }
+      },
       "summer_time": {
         "name": "Summer time",
         "state": {
@@ -1021,6 +1057,12 @@
       "activate": {
         "name": "Activate charging"
       },
+      "end_activation": {
+        "name": "End the activation"
+      },
+      "card_activate": {
+        "name": "Activate charging with card {number}"
+      },
       "end_pause": {
         "name": "End the pause"
       },
@@ -1069,20 +1111,72 @@
     "other_charger": {
       "message": "Another charger answers at {host}. Change the address of this one."
     },
-    "not_possible": {
-      "message": "The charger cannot be set to that. {why}"
+    "out_of_range": {
+      "message": "It must be from {low} to {high}."
+    },
+    "not_whole": {
+      "message": "It must be a whole number."
+    },
+    "no_choice": {
+      "message": "It is not one of the choices."
+    },
+    "whole_minutes": {
+      "message": "The scheduler has whole minutes only."
+    },
+    "wrong_form": {
+      "message": "It does not have the right form."
+    },
+    "too_long": {
+      "message": "It is longer than the charger has room for."
+    },
+    "overruled": {
+      "message": "The charger's new scheduler has rules, so this one counts for nothing. Use the action to set a rule instead."
+    },
+    "not_there": {
+      "message": "The charger does not have it."
     },
     "refused": {
       "message": "The charger said no: {why}"
     },
     "not_taken": {
-      "message": "The charger said yes, but did not change. {why}"
+      "message": "The charger said yes, but did not do it."
+    }
+  },
+  "selector": {
+    "connection": {
+      "options": {
+        "mqtt_server": "MQTT server",
+        "mqtt_topic": "MQTT topic",
+        "mqtt_discovery_topic": "MQTT topic for Home Assistant's discovery",
+        "ocpp_server": "OCPP server",
+        "ocpp_card": "OCPP card number",
+        "load_balancing_group": "Load balancing group"
+      }
+    },
+    "weekdays": {
+      "options": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    },
+    "schedule": {
+      "options": {
+        "allow": "Charge in these times",
+        "block": "Do not charge in these times",
+        "allow_from_grid": "Charge from the grid in these times",
+        "block_from_grid": "Do not charge from the grid in these times"
+      }
     }
   },
   "services": {
     "send_power": {
       "name": "Send the house's power",
-      "description": "Tells the charger the house's power now, so that it can charge with surplus solar power. Send it about every 5 seconds; the charger forgets it after about 10.",
+      "description": "Tells the charger the house's power now, so that it can charge with surplus solar power. Send it about every 5 seconds, and send 0 from the grid when you stop.",
       "fields": {
         "config_entry_id": {
           "name": "Charger",
@@ -1099,6 +1193,64 @@
         "battery": {
           "name": "From the home battery",
           "description": "Below 0 while it charges."
+        }
+      }
+    },
+    "get_schedule": {
+      "name": "Get the schedule",
+      "description": "Gives the rules of the scheduler of firmware 60 and later.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Charger",
+          "description": "Only needed with more than one charger."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Set a schedule rule",
+      "description": "Adds or changes one rule of the scheduler of firmware 60 and later.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Charger",
+          "description": "Only needed with more than one charger."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Which rule. One more than there are adds it."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Whether the rule counts."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The days it starts on."
+        },
+        "begin": {
+          "name": "From",
+          "description": "When it begins."
+        },
+        "end": {
+          "name": "To",
+          "description": "When it ends."
+        },
+        "charging": {
+          "name": "Charging",
+          "description": "What the charger does in that time."
+        }
+      }
+    },
+    "delete_schedule": {
+      "name": "Delete a schedule rule",
+      "description": "Takes one rule away. Those after it move one up.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Charger",
+          "description": "Only needed with more than one charger."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Which rule."
         }
       }
     }

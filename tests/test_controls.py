@@ -13,14 +13,14 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.goe_connect.const import DOMAIN
 
-from .conftest import state
+from .conftest import Later, state
 
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """The charger answers at once here, so nothing is waited for long."""
-    for name, seconds in {"LOOK_AGAIN": 0.001, "TAKES": 0.05, "LOOK_AFTER_INSTALL": 0.001,
-                          "INSTALLS": 0.05}.items():
+    for name, seconds in {"LOOK_AGAIN": 0.001, "TAKES": 0.05, "LOOK_AFTER_START": 0.001,
+                          "INSTALLS": 0.05, "RESTARTS": 0.05}.items():
         monkeypatch.setattr(f"goe_connect._charger.{name}", seconds)
 
 
@@ -55,7 +55,8 @@ async def test_what_is_set_is_shown_at_once(
     ("text.set_value", "text.charger_card_2_name", {"value": "Guest"},
      ("cards", [{}, {"name": "Guest"}])),
     ("button.press", "button.charger_end_the_pause", {}, ("mcpea", None)),
-    ("button.press", "button.charger_restart_the_charger", {}, ("rst", True)),
+    ("select.select_option", "select.charger_order_of_the_phases", {"option": "2_3_1"},
+     ("map", [2, 3, 1])),
     ("button.press", "button.charger_learn_the_last_read_card_as_card_3", {}, ("lrn", 2)),
 ])
 async def test_what_is_disabled_by_default_works_when_it_is_enabled(
@@ -83,8 +84,43 @@ async def test_what_the_charger_cannot_have_is_explained_and_not_sent(
 ) -> None:
     with pytest.raises(ServiceValidationError) as raised:
         await _call(hass, "text.set_value", "text.charger_light_while_charging", value="green")
-    assert raised.value.translation_key == "not_possible"
+    assert raised.value.translation_key == "value_pattern_mismatch"
     assert charger.was_set == []
+
+
+async def test_a_half_ampere_is_neither_sent_nor_rounded(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    """Home Assistant does not hold an action to the number's step."""
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "number.set_value", "number.charger_charging_current", value=10.5)
+    assert raised.value.translation_key == "not_whole"
+    assert charger.was_set == []
+
+
+@pytest.mark.usefixtures("every_entity_enabled")
+async def test_a_text_the_charger_already_has_is_shown_whatever_its_form(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger, later: Later,
+) -> None:
+    colour = "text.charger_light_while_charging"
+    assert state(hass, colour).attributes["pattern"] == "#[0-9A-Fa-f]{6}"
+    assert state(hass, colour).attributes["max"] == 7
+    charger.values |= {"cch": "a colour of its own", "cfi": None}
+    await later()
+    assert state(hass, colour).state == "a colour of its own"
+    assert state(hass, "text.charger_light_when_finished").state == "unknown"
+
+
+@pytest.mark.usefixtures("every_entity_enabled")
+async def test_a_restart_is_waited_for(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger,
+) -> None:
+    with pytest.raises(HomeAssistantError) as raised:
+        await _call(hass, "button.press", "button.charger_restart_the_charger")
+    assert raised.value.translation_key == "not_taken"
+    assert charger.was_set == [("rst", True)]
 
 
 @pytest.mark.parametrize(("change", "key"), [
@@ -159,8 +195,42 @@ async def test_a_finished_firmware_is_installed(
             charger.values["fwv"] = item[1]
 
     charger.was_set = Installs()
+    interval = config_entry.runtime_data.update_interval
     await _call(hass, "update.install", "update.charger_firmware")
+    assert config_entry.runtime_data.update_interval == interval
     assert state(hass, "update.charger_firmware").state == "off"
+
+
+RULE = {"number": 1, "days": ["sunday", "monday"], "begin": "22:00", "end": "05:30:00",
+        "charging": "allow"}
+
+
+async def test_the_rules_of_the_new_scheduler(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    charger.values["sch_rules"] = []
+    await later()
+    await hass.services.async_call(DOMAIN, "set_schedule", RULE, blocking=True)
+    found = await hass.services.async_call(
+        DOMAIN, "get_schedule", {}, blocking=True, return_response=True)
+    assert found == {"rules": [{"number": 1, "enabled": True, "days": ["sunday", "monday"],
+                                "begin": "22:00:00", "end": "05:30:00", "charging": "allow"}]}
+    await hass.services.async_call(DOMAIN, "delete_schedule", {"number": 1}, blocking=True)
+    assert charger.values["sch_rules"] == []
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(DOMAIN, "delete_schedule", {"number": 1}, blocking=True)
+    assert raised.value.translation_key == "out_of_range"
+
+
+async def test_a_charger_without_the_new_scheduler(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    for action, data in {"set_schedule": RULE, "get_schedule": {}}.items():
+        with pytest.raises(ServiceValidationError) as raised:
+            await hass.services.async_call(
+                DOMAIN, action, data, blocking=True, return_response=action == "get_schedule")
+        assert raised.value.translation_key == "not_there"
+    assert charger.was_set == []
 
 
 async def test_the_houses_power_is_sent(

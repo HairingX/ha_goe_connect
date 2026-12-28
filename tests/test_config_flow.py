@@ -234,10 +234,10 @@ async def test_the_servers_are_sent_and_kept_nowhere(
 ) -> None:
     form = await _options(hass, loaded, "connection")
     end = await _answer(hass, form, {
-        "mqtt_server": "mqtt://me:hidden@192.0.2.1:1883", "own_topics": True})
+        "mqtt_server": "mqtt://me:hidden@192.0.2.1:1883", "clear": ["mqtt_topic", "ocpp_server"]})
     assert (end["type"], end["reason"]) == (FlowResultType.ABORT, "connection_set")
     assert charger.was_set == [
-        ("mcu", "mqtt://me:hidden@192.0.2.1:1883"), ("mtp", None), ("mht", None)]
+        ("mcu", "mqtt://me:hidden@192.0.2.1:1883"), ("mtp", None), ("ocppu", "")]
     assert loaded.options == {}
     assert not any("hidden" in str(shown.as_dict()) for shown in hass.states.async_all())
 
@@ -248,6 +248,15 @@ async def test_an_empty_form_sets_nothing(
     form = await _options(hass, loaded, "connection")
     again = await _answer(hass, form, {})
     assert again["errors"] == {"base": "nothing_to_set"}
+    assert charger.was_set == []
+
+
+async def test_what_is_both_written_and_emptied_is_not_guessed_at(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    form = await _options(hass, loaded, "connection")
+    again = await _answer(hass, form, {"mqtt_topic": "garage/", "clear": ["mqtt_topic"]})
+    assert again["errors"] == {"mqtt_topic": "set_and_cleared"}
     assert charger.was_set == []
 
 

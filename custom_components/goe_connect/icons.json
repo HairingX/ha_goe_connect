@@ -13,12 +13,6 @@
       "one_phase": {
         "default": "mdi:sine-wave"
       },
-      "digital_input_active": {
-        "default": "mdi:electric-switch"
-      },
-      "test_charging": {
-        "default": "mdi:test-tube"
-      },
       "test_charging_done": {
         "default": "mdi:test-tube"
       },
@@ -115,6 +109,27 @@
       "highest_power": {
         "default": "mdi:speedometer"
       },
+      "charging_time": {
+        "default": "mdi:timer-outline"
+      },
+      "adapter_current_limit": {
+        "default": "mdi:power-plug"
+      },
+      "unbalance_current_limit": {
+        "default": "mdi:sine-wave"
+      },
+      "solar_current_limit": {
+        "default": "mdi:solar-power"
+      },
+      "total_calibrated_energy": {
+        "default": "mdi:counter"
+      },
+      "session_calibrated_energy": {
+        "default": "mdi:counter"
+      },
+      "failsafe_countdown": {
+        "default": "mdi:timer-outline"
+      },
       "average_power": {
         "default": "mdi:chart-line"
       },
@@ -144,6 +159,9 @@
       },
       "last_card": {
         "default": "mdi:card-account-details-outline"
+      },
+      "digital_input_states": {
+        "default": "mdi:electric-switch"
       },
       "wifi_errors": {
         "default": "mdi:wifi-alert"
@@ -180,6 +198,9 @@
       },
       "charging_stopped": {
         "default": "mdi:stop-circle-outline"
+      },
+      "test_charging_started": {
+        "default": "mdi:test-tube"
       },
       "car_arrived": {
         "default": "mdi:car-clock"
@@ -280,9 +301,6 @@
       },
       "load_balancing_priority": {
         "default": "mdi:priority-high"
-      },
-      "phase_mapping": {
-        "default": "mdi:sine-wave"
       },
       "price_area": {
         "default": "mdi:map-marker"
@@ -386,8 +404,8 @@
       "solar_grid_target": {
         "default": "mdi:transmission-tower"
       },
-      "solar_battery_priority": {
-        "default": "mdi:home-battery-outline"
+      "solar_priority_offset": {
+        "default": "mdi:solar-power"
       },
       "solar_stop_hysteresis": {
         "default": "mdi:solar-power"
@@ -455,6 +473,9 @@
         "default": "mdi:electric-switch"
       },
       "digital_input_inverted": {
+        "default": "mdi:electric-switch"
+      },
+      "digital_input_one_phase": {
         "default": "mdi:electric-switch"
       },
       "tamper_protection": {
@@ -558,6 +579,9 @@
       "load_balancing_type": {
         "default": "mdi:scale-balance"
       },
+      "phase_order": {
+        "default": "mdi:sine-wave"
+      },
       "summer_time": {
         "default": "mdi:sun-clock-outline"
       },
@@ -651,6 +675,12 @@
       "activate": {
         "default": "mdi:card-account-details-star-outline"
       },
+      "end_activation": {
+        "default": "mdi:card-off-outline"
+      },
+      "card_activate": {
+        "default": "mdi:card-account-details-star-outline"
+      },
       "end_pause": {
         "default": "mdi:play-circle-outline"
       },
@@ -692,6 +722,15 @@
   "services": {
     "send_power": {
       "service": "mdi:solar-power"
+    },
+    "get_schedule": {
+      "service": "mdi:calendar-search"
+    },
+    "set_schedule": {
+      "service": "mdi:calendar-edit"
+    },
+    "delete_schedule": {
+      "service": "mdi:calendar-remove"
     }
   }
 }

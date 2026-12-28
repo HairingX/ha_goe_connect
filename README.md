@@ -69,7 +69,7 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 | Go on below the price limit | Charge more than *Energy to charge* when power is cheap |
 | Charging current | 6 A up to the highest the charger is made for and set to allow |
 | Phases | One, three, or as the charger finds best |
-| Start or stop by hand | Overrules the mode. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
+| Start or stop by hand | Overrules the mode, but not the access: when a card is required, press *Activate charging* first. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
 | Cable lock | When the cable is locked to the charger |
 | Firmware | Installs the newest finished firmware. A beta is not proposed; ask for it with the action `update.install` and its version |
 
@@ -95,8 +95,8 @@ not have, is not there at all.
 | Group | What |
 |---|---|
 | Solar panels and home battery | *Solar surplus*, *Zero feed-in*, start power, grid target and the other limits; the power and energy from the sun, the battery and the grid |
-| Scheduler | For weekdays, Saturday and Sunday: what it does, and two times from and to |
-| Cards | Name, learn, delete and reset the energy of each of ten cards |
+| Scheduler, before firmware 60 | For weekdays, Saturday and Sunday: what it does, and two times from and to |
+| Cards | Activate or end the activation; for each of ten cards its name, and to activate with it, learn it, delete it and reset its energy |
 | Load balancing | On and off, type, limits, priority, fallback current and how the phases are wired |
 | MQTT, Modbus, OCPP, cloud | On and off, how they behave, and whether they are connected |
 | The charger itself | Name, light and its colours, button, access, time zone, clock, restart |
@@ -105,19 +105,28 @@ not have, is not there at all.
 | For the electrician | The ground check and the limits of the grid. They can only be read |
 
 *Highest current that can be set* protects your installation. Never set it higher than what your
-electrician allows.
+electrician allows. The limits with an adapter stop at 16 A, which is what its plug is made for.
+
+The car chosen in go-e's app also sets the lowest current, pauses, simulated unplugging and phases that
+suit it. *Car* here sets only the name: set the others yourself, or choose the car in the app.
+
+A changed Modbus port counts when Modbus is switched off and on again.
+
+*Temporary current limit* is taken off by the charger about 10 minutes after it was last set.
 
 ### Servers and groups
 
 The MQTT server, the OCPP server and the load balancing group can hold passwords. They are set under
 Settings > Devices & services > go-e Connect > **Configure > Servers and groups**: Home Assistant
-keeps what entities and actions are set to, and it does not keep this.
+keeps what entities and actions are set to, and it does not keep this. Under *Empty these* you take
+one away again.
 
 ### Solar panels
 
 The charger can charge with surplus solar power without go-e's own controller when it is told the
-house's power. Enable *Solar surplus* and switch it on, and call the action `goe_connect.send_power`
-about every 5 seconds; the charger forgets the numbers after about 10.
+house's power. Enable *Solar surplus* and *Pausing allowed* and switch both on, set *Charging mode* to
+Eco or Daily Trip, and call the action `goe_connect.send_power` about every 5 seconds. Send a `grid` of
+0 when you stop, as the charger may go on with the last numbers.
 
 | Field | What |
 |---|---|
@@ -125,6 +134,21 @@ about every 5 seconds; the charger forgets the numbers after about 10.
 | `solar` | W from the panels |
 | `battery` | W from the home battery, below 0 while it charges |
 | `config_entry_id` | Which charger, when you have more than one |
+
+### The scheduler of firmware 60
+
+From firmware 60 the charger has a new scheduler with rules, and the older one counts only while there
+are none. The actions `goe_connect.get_schedule`, `goe_connect.set_schedule` and
+`goe_connect.delete_schedule` show and change them. A request to the charger has room for two rules; set
+more in go-e's app.
+
+| Field | What |
+|---|---|
+| `number` | Which rule, from 1. One more than there are adds it |
+| `days` | `monday` to `sunday`, one or more |
+| `begin`, `end` | The times of day |
+| `charging` | `allow`, `block`, `allow_from_grid` or `block_from_grid` |
+| `enabled` | Whether the rule counts; it does when left out |
 
 ### The plan
 
@@ -220,9 +244,8 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
   - The Wi-Fi networks, the hotspot's password and the local HTTP API: one mistake, and Home
     Assistant can no longer reach the charger.
   - A price list of your own and certificates: they do not fit in the requests the charger takes.
-  - The new scheduler of firmware 60 and later: go-e has not described it. *Ready by*, the prices
-    and everything else are not affected.
-- Installing firmware is made after go-e's own description and has not been tried on a real charger.
+- Installing firmware, the scheduler of firmware 60 and the cards of firmware 60 are made after go-e's
+  own lists and what other owners have seen. They have not been tried on a real charger.
 - If Home Assistant restarts, or the settings are changed, while a full car is still connected, and the charger waits for its next
   hour, the status is *Waiting for cheaper power* until the charger offers power again.
 - When the car stops within a minute after it was offered power, *Done* comes when that minute is

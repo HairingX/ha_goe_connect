@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
 from typing import cast
 
 import pytest
 from goe_connect import ACTIONS, CHOICES, DETAILS, NUMBERS, SWITCHES, TEXTS, TIMES
 from goe_connect.testing import SimulatedCharger
-from homeassistant.const import STATE_UNKNOWN
+from homeassistant.const import CONF_HOST, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -188,6 +189,24 @@ async def test_a_moment_stays_the_same_while_the_charger_speaks_of_the_same(
     charger.values["lbp"] = None
     await later()
     assert state(hass, pressed).state == STATE_UNKNOWN
+
+
+@pytest.mark.usefixtures("every_entity_enabled")
+async def test_each_charger_has_its_own_moments(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger,
+) -> None:
+    async with SimulatedCharger() as other:
+        other.values |= {"sse": "123457", "lbp": cast(int, charger.values["lbp"]) + 3000}
+        entry = MockConfigEntry(domain=DOMAIN, title="Other", unique_id="123457",
+                                data={CONF_HOST: other.host})
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        one, two = (datetime.fromisoformat(state(hass, f"sensor.{name}_button_last_pressed").state)
+                    for name in ("charger", "other"))
+        assert abs((two - one).total_seconds() - 3) <= 1
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.usefixtures("every_entity_enabled")

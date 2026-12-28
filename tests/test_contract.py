@@ -15,6 +15,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any, cast
 
+import goe_connect
 import pytest
 import yaml
 from goe_connect import (
@@ -205,10 +206,20 @@ def test_the_placeholders_of_an_entitys_name_are_given() -> None:
                 assert wanted == set(each.translation_placeholders or {}), each.key
 
 
+def test_every_reason_a_value_is_refused_for_is_explained() -> None:
+    source = (Path(goe_connect.__file__).parent / "_settings.py").read_text(encoding="utf-8")
+    reasons = set(re.findall(r'NotPossibleError\(\s*self\.name, "(\w+)"', source)) | {"too_long"}
+    english = _translations("en")
+    assert {"out_of_range", "not_whole", "wrong_form", "not_there"} < reasons
+    assert reasons < set(english["exceptions"])
+    assert {"wrong_form", "too_long", "refused", "not_taken"} < set(english["options"]["error"])
+
+
 def test_every_connection_and_field_of_an_action_is_named() -> None:
     english = _translations("en")
     fields = set(english["options"]["step"]["connection"]["data"])
-    assert fields == {setting.name for setting in PRIVATE_TEXTS} | {"own_topics"}
+    assert fields == {setting.name for setting in PRIVATE_TEXTS} | {"clear"}
+    assert set(english["selector"]["connection"]["options"]) == fields - {"clear"}
     actions = yaml.safe_load((INTEGRATION / "services.yaml").read_text(encoding="utf-8"))
     assert {name: set(action["fields"]) for name, action in actions.items()} == {
         name: set(action["fields"]) for name, action in english["services"].items()}

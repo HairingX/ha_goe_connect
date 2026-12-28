@@ -12,9 +12,11 @@ from goe_connect import (
     Charger,
     GoeClient,
     GoeError,
+    NotPossibleError,
     NotTakenError,
     Reading,
     RefusedError,
+    Rule,
     Setting,
 )
 from homeassistant.config_entries import ConfigEntry
@@ -41,10 +43,11 @@ async def asked(telling: Awaitable[None], host: str) -> None:
     """Wait for the charger at `host` to do as it is told, with its errors as Home Assistant's."""
     try:
         await telling
-    except ValueError as err:
+    except NotPossibleError as err:
         raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="not_possible",
-            translation_placeholders={"host": host, "why": str(err)}) from err
+            translation_domain=DOMAIN, translation_key=err.reason,
+            translation_placeholders={name: f"{limit:g}" for name, limit in err.limits.items()},
+        ) from err
     except GoeError as err:
         match err:
             case CannotConnectError():
@@ -52,7 +55,7 @@ async def asked(telling: Awaitable[None], host: str) -> None:
             case RefusedError():
                 key, why = "refused", str(err)
             case NotTakenError():
-                key, why = "not_taken", str(err)
+                key, why = "not_taken", ""
             case _:
                 key, why = "no_values", ""
         raise HomeAssistantError(
@@ -107,8 +110,20 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         await self._told(self.charger.run(action))
 
     async def async_install(self, version: str) -> None:
-        """Install a firmware, and wait until the charger runs it."""
-        await self._told(self.charger.install(version))
+        """Install a firmware, and wait until the charger runs it.
+
+        It is not read meanwhile: others have seen an update disturbed by that.
+        """
+        interval, self.update_interval = self.update_interval, None
+        try:
+            await self._told(self.charger.install(version))
+        finally:
+            self.update_interval = interval
+            await self.async_refresh()
+
+    async def async_set_rule(self, number: int, rule: Rule | None) -> None:
+        """Set or take away one rule of the scheduler of firmware 60."""
+        await self._told(self.charger.set_rule(number, rule))
 
     async def _told(self, telling: Awaitable[None]) -> None:
         try:
