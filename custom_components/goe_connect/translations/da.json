@@ -1,0 +1,282 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Tilføj en go-e-lader",
+        "description": "Laderen bliver kun aflæst. Der bliver ikke ændret noget på den.",
+        "data": {
+          "host": "Adresse"
+        },
+        "data_description": {
+          "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e's app eller i din router. Det lokale HTTP API skal være slået til i go-e's app."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Tilføj {name}",
+        "description": "Der er fundet en go-e-lader på {host}. Vil du tilføje den?"
+      },
+      "reconfigure": {
+        "title": "Skift laderens adresse",
+        "data": {
+          "host": "Adresse"
+        },
+        "data_description": {
+          "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e's app eller i din router. Det lokale HTTP API skal være slået til i go-e's app."
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Skriv laderens adresse.",
+      "cannot_connect": "Der er ingen, der svarer på adressen. Kontrollér, at laderen er tændt og er på samme netværk.",
+      "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP API v2 til i go-e's app."
+    },
+    "abort": {
+      "already_configured": "Denne lader er allerede tilføjet.",
+      "reconfigure_successful": "Adressen er ændret.",
+      "other_charger": "Det er en anden lader, der svarer på adressen.",
+      "cannot_connect": "Laderen svarer ikke.",
+      "invalid_host": "Laderen gav ingen adresse.",
+      "no_values": "Laderen giver ingen værdier. Slå det lokale HTTP API v2 til i go-e's app."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "go-e Connect",
+        "menu_options": {
+          "settings": "Indstillinger",
+          "map": "Kortlæg laderen"
+        }
+      },
+      "settings": {
+        "title": "Indstillinger",
+        "data": {
+          "update_interval": "Sekunder mellem to aflæsninger"
+        },
+        "data_description": {
+          "update_interval": "Fra 5 til 300. En kortere tid belaster laderen mere."
+        }
+      },
+      "map": {
+        "title": "Kortlæg laderen",
+        "description": "Laderen har {count} værdier. Ikke nævnt i go-e's lister: {new}\n\nHjælp med at finde ud af, hvad de betyder. Laderen bliver kun aflæst. Du laver selv hver ændring i go-e's app.",
+        "menu_options": {
+          "shown": "Skriv, hvad appen viser",
+          "test": "Lav en test",
+          "finish": "Afslut"
+        }
+      },
+      "shown": {
+        "title": "Skriv, hvad appen viser",
+        "data": {
+          "what": "Hvad er det?",
+          "value": "Hvad står der?"
+        },
+        "data_description": {
+          "what": "Som appen kalder det, for eksempel \"Ladegrænse\".",
+          "value": "Med enhed, for eksempel \"8,1 kWh\" eller \"06:00\"."
+        }
+      },
+      "saved": {
+        "title": "Gemt",
+        "description": "**{what}**\n\nLaderens værdier, der passer:\n{matches}",
+        "menu_options": {
+          "shown": "Skriv, hvad appen viser",
+          "test": "Lav en test",
+          "finish": "Afslut"
+        }
+      },
+      "test": {
+        "title": "Lav en test",
+        "description": "Skift kun én ting ad gangen. Vent med at skifte den: laderen bliver aflæst først.",
+        "data": {
+          "what": "Hvad vil du ændre?"
+        },
+        "data_description": {
+          "what": "For eksempel \"Ladestrøm fra 16 til 10 A\"."
+        }
+      },
+      "change": {
+        "title": "Skift det nu",
+        "description": "Lav ændringen i go-e's app: **{what}**\n\nTryk på Send, når det er gjort."
+      },
+      "changed": {
+        "title": "Det her ændrede sig",
+        "description": "**{what}**\n\n{changes}\n\nHusk at stille det tilbage i go-e's app.",
+        "data": {
+          "comment": "Kommentar"
+        },
+        "data_description": {
+          "comment": "Noget, vi bør vide. Feltet må gerne være tomt."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Laderen svarede ikke. Prøv igen."
+    },
+    "abort": {
+      "cannot_connect": "Laderen svarede ikke. Prøv igen senere.",
+      "mapping_saved": "Tak. Det, du har fundet, ligger i laderens diagnosefil. Hent den under de tre prikker på integrationens side, og vedhæft den til en mapping report på GitHub."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "car_connected": {
+        "name": "Bil"
+      },
+      "offers_power": {
+        "name": "Tilbyder strøm"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "not_connected": "Ikke tilsluttet",
+          "waiting_for_car": "Venter på bilen",
+          "charging": "Lader",
+          "waiting_for_cheaper_power": "Venter på billigere strøm",
+          "waiting_for_price_limit": "Venter på en pris under grænsen",
+          "paused": "Sat på pause",
+          "done": "Færdig",
+          "blocked": "Holdt tilbage",
+          "error": "Fejl"
+        }
+      },
+      "planned_start": {
+        "name": "Planlagt start"
+      },
+      "planned_end": {
+        "name": "Planlagt slut"
+      },
+      "planned_charging_time": {
+        "name": "Planlagt ladetid"
+      },
+      "ready_by": {
+        "name": "Klar til"
+      },
+      "mode": {
+        "name": "Lademåde",
+        "state": {
+          "default": "Med det samme",
+          "price": "Under en pris",
+          "ready_by": "Klar til et tidspunkt"
+        }
+      },
+      "reason": {
+        "name": "Begrundelse",
+        "state": {
+          "no_control_data": "Ingen kontakt med ladestyringen",
+          "over_temperature": "For varm",
+          "access_control": "Venter på adgang",
+          "forced_on": "Startet manuelt",
+          "forced_off": "Stoppet manuelt",
+          "schedule": "Holdt tilbage af tidsplanen",
+          "energy_limit": "Energigrænsen er nået",
+          "price_low": "Prisen er under grænsen",
+          "ready_by_test": "Klar til: prøveladning",
+          "ready_by_not_enough_time": "Klar til: ikke tid nok til at vente",
+          "ready_by": "Klar til: en valgt time",
+          "ready_by_no_clock": "Klar til: uret er ikke stillet",
+          "solar_surplus": "Overskud af solstrøm",
+          "default": "Lader med det samme",
+          "default_schedule": "Tilladt af tidsplanen",
+          "default_fallback": "Lader med det samme (reserve)",
+          "price_high_go_e": "Prisen er over grænsen (go-e)",
+          "price_high": "Prisen er over grænsen",
+          "ready_by_waiting": "Klar til: venter på en valgt time",
+          "keep_car_awake": "Holder bilen vågen",
+          "pause_not_allowed": "Pause er ikke tilladt",
+          "simulated_unplugging": "Simulerer, at stikket tages ud",
+          "phase_switch": "Skifter faser",
+          "minimum_pause": "Mindste pause",
+          "error": "Fejl",
+          "load_management": "Holdt tilbage af belastningsstyring",
+          "ocpp": "Holdt tilbage af OCPP",
+          "reconnect_delay": "Venter efter en genforbindelse",
+          "adapter": "Blokeret af adapteren",
+          "under_frequency": "For lav netfrekvens",
+          "unbalanced_load": "Skæv belastning",
+          "discharging_battery": "Husbatteriet giver strøm",
+          "grid_monitoring": "Holdt tilbage af netovervågning",
+          "ocpp_fallback": "OCPP-reserve",
+          "floor_detected": "Laderen ligger på gulvet",
+          "ocpp_inoperable": "Taget ud af drift af OCPP",
+          "under_voltage": "For lav netspænding",
+          "zero_setpoint": "Har besked på ikke at give strøm",
+          "initializing": "Starter op",
+          "failsafe_limit": "Sikkerhedsgrænse"
+        }
+      },
+      "error": {
+        "name": "Fejl",
+        "state": {
+          "none": "Ingen fejl",
+          "residual_current_ac": "Fejlstrøm (AC)",
+          "residual_current_dc": "Fejlstrøm (DC)",
+          "phase": "Fasefejl",
+          "over_voltage": "For høj spænding",
+          "over_current": "For høj strøm",
+          "diode": "Diodefejl",
+          "cable_invalid": "Kablet genkendes ikke",
+          "ground_invalid": "Ingen jordforbindelse",
+          "contactor_stuck": "Kontaktoren sidder fast",
+          "contactor_missing": "Kontaktoren mangler",
+          "lock_stuck_open": "Kabellåsen sidder fast åben",
+          "lock_stuck_locked": "Kabellåsen sidder fast låst",
+          "residual_current_unknown": "Fejlstrøm",
+          "unknown": "Ukendt fejl",
+          "over_temperature": "For varm",
+          "no_communication": "Ingen intern kommunikation",
+          "control_pilot_invalid": "Ugyldigt styresignal",
+          "residual_current_self_test": "Selvtest af fejlstrøm mislykkedes"
+        }
+      },
+      "session_energy": {
+        "name": "Energi siden tilslutning"
+      },
+      "total_energy": {
+        "name": "Energi i alt"
+      },
+      "wanted_energy": {
+        "name": "Energi, der skal lades"
+      },
+      "requested_current": {
+        "name": "Ladestrøm"
+      },
+      "allowed_current": {
+        "name": "Tilladt strøm"
+      },
+      "cable_current": {
+        "name": "Kablets grænse"
+      },
+      "restarts": {
+        "name": "Genstarter"
+      },
+      "phase_power": {
+        "name": "Effekt L{phase}"
+      },
+      "phase_voltage": {
+        "name": "Spænding L{phase}"
+      },
+      "phase_current": {
+        "name": "Strøm L{phase}"
+      },
+      "temperature": {
+        "name": "Temperatur {number}"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Laderen på {host} svarer ikke."
+    },
+    "no_values": {
+      "message": "Laderen på {host} giver ingen værdier. Det lokale HTTP API v2 er måske slået fra i go-e's app, eller laderen skal genstartes."
+    },
+    "other_charger": {
+      "message": "Det er en anden lader, der svarer på {host}. Skift adressen på denne."
+    }
+  }
+}

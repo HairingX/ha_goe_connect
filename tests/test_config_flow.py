@@ -1,0 +1,291 @@
+"""Adding a charger, changing it, and the guide to its values."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from ipaddress import ip_address
+from typing import Any, cast
+
+import pytest
+from goe_connect.testing import SimulatedCharger
+from homeassistant.config_entries import SOURCE_DHCP, SOURCE_USER, SOURCE_ZEROCONF
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.goe_connect.const import CONF_UPDATE_INTERVAL, DOMAIN
+from custom_components.goe_connect.mapping import NOTES_KEPT, async_add_note, async_load_mapping
+
+from .conftest import SERIAL, TITLE, state
+
+type Step = dict[str, Any]
+"""What a flow shows; which keys it has depends on the kind of step."""
+
+
+type Configure = Callable[[str, dict[str, Any]], Awaitable[Step]]
+
+
+async def _send(manager: object, at: Step, answer: dict[str, Any]) -> Step:
+    """Answer a step. Home Assistant annotates the answer as a bare `dict`, so the method is taken
+    by name, with the types it has."""
+    return await cast(Configure, getattr(manager, "async_configure"))(at["flow_id"], answer)
+
+
+async def _enter(hass: HomeAssistant, at: Step, host: str) -> Step:
+    return await _send(hass.config_entries.flow, at, {CONF_HOST: host})
+
+
+async def _add(hass: HomeAssistant, host: str) -> Step:
+    shown = cast(Step, await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}))
+    assert (shown["type"], shown["errors"]) == (FlowResultType.FORM, {})
+    return await _enter(hass, shown, host)
+
+
+async def test_a_charger_is_added_by_its_address(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    result = await _add(hass, f" http://{charger.host}/ ")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert (result["title"], result["data"]) == (TITLE, {CONF_HOST: charger.host})
+    assert result["result"].unique_id == SERIAL
+    await hass.async_block_till_done()
+    assert state(hass, "sensor.charger_status").state == "waiting_for_cheaper_power"
+
+
+@pytest.mark.parametrize(("name", "model", "title"), [
+    ("", "go-eCharger_V5", "go-eCharger_V5"), ("", "", "go-e")])
+async def test_a_charger_without_a_name(
+    hass: HomeAssistant, charger: SimulatedCharger, name: str, model: str, title: str
+) -> None:
+    charger.values |= {"fna": name, "typ": model}
+    assert (await _add(hass, charger.host))["title"] == title
+
+
+async def test_a_problem_is_told_and_can_be_mended(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    result = await _add(hass, "  ")
+    assert result["errors"] == {"base": "invalid_host"}
+    charger.answer = (404, "")
+    result = await _enter(hass, result, charger.host)
+    assert result["errors"] == {"base": "no_values"}
+    result = await _enter(hass, result, "127.0.0.1:1")
+    assert result["errors"] == {"base": "cannot_connect"}
+    charger.answer = None
+    result = await _enter(hass, result, charger.host)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_the_same_charger_at_a_new_address_is_moved(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=SERIAL, data={CONF_HOST: "192.0.2.1"})
+    entry.add_to_hass(hass)
+    result = await _add(hass, charger.host)
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "already_configured")
+    assert entry.data == {CONF_HOST: charger.host}
+
+
+async def test_the_address_is_changed(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=SERIAL, data={CONF_HOST: "192.0.2.1"})
+    entry.add_to_hass(hass)
+    shown = cast(Step, await entry.start_reconfigure_flow(hass))
+    charger.answer = (404, "")
+    result = await _enter(hass, shown, charger.host)
+    assert result["errors"] == {"base": "no_values"}
+    charger.answer = None
+    result = await _enter(hass, shown, charger.host)
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data == {CONF_HOST: charger.host}
+    await hass.async_block_till_done()
+
+
+async def test_the_address_of_another_charger_is_refused(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    shown = cast(Step, await loaded.start_reconfigure_flow(hass))
+    charger.values["sse"] = "000002"
+    result = await _enter(hass, shown, charger.host)
+    assert result["reason"] == "other_charger"
+
+
+# ---------------------------------------------------------------------------------- discovery
+
+
+def _announced(monkeypatch: pytest.MonkeyPatch, charger: SimulatedCharger) -> ZeroconfServiceInfo:
+    """An announcement of the simulated charger, which cannot answer at a port of its own."""
+    monkeypatch.setattr(ZeroconfServiceInfo, "host", property(lambda _: charger.host))
+    return ZeroconfServiceInfo(
+        ip_address=ip_address("127.0.0.1"), ip_addresses=[ip_address("127.0.0.1")],
+        hostname="charger.local.", name="charger", port=80, type="_http._tcp.local.", properties={})
+
+
+async def _discover(hass: HomeAssistant, info: ZeroconfServiceInfo) -> Step:
+    return cast(Step, await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_ZEROCONF}, data=info))
+
+
+async def test_a_discovered_charger_is_added_when_its_owner_agrees(
+    hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown = await _discover(hass, _announced(monkeypatch, charger))
+    assert (shown["type"], shown["step_id"]) == (FlowResultType.FORM, "discovery_confirm")
+    result = await _send(hass.config_entries.flow, shown, {})
+    assert (result["type"], result["title"]) == (FlowResultType.CREATE_ENTRY, TITLE)
+    await hass.async_block_till_done()
+
+
+async def test_a_charger_the_network_gave_an_address_is_offered(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    info = DhcpServiceInfo(ip=charger.host, hostname="go-echarger_123456", macaddress="00005e005301")
+    shown = cast(Step, await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=info))
+    assert shown["description_placeholders"] == {"name": TITLE, "host": charger.host}
+
+
+async def test_a_discovered_charger_that_moved_has_its_entry_moved(
+    hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=SERIAL, data={CONF_HOST: "192.0.2.1"})
+    entry.add_to_hass(hass)
+    result = await _discover(hass, _announced(monkeypatch, charger))
+    assert result["reason"] == "already_configured"
+    assert entry.data == {CONF_HOST: charger.host}
+
+
+async def test_a_discovered_device_that_gives_no_values_is_not_offered(
+    hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    charger.answer = (404, "")
+    result = await _discover(hass, _announced(monkeypatch, charger))
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "no_values")
+
+
+# ----------------------------------------------------------------------- settings and the guide
+
+
+async def _options(hass: HomeAssistant, entry: MockConfigEntry, *steps: str) -> Step:
+    """Open the options and choose `steps` one after another."""
+    result = cast(Step, await hass.config_entries.options.async_init(entry.entry_id))
+    for step in steps:
+        result = await _choose(hass, result, step)
+    return result
+
+
+async def _choose(hass: HomeAssistant, at: Step, step: str) -> Step:
+    return await _answer(hass, at, {"next_step_id": step})
+
+
+async def _answer(
+    hass: HomeAssistant, at: Step, answer: dict[str, Any]
+) -> Step:
+    return await _send(hass.config_entries.options, at, answer)
+
+
+async def test_the_reading_interval_is_set(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    shown = await _options(hass, loaded, "settings")
+    result = await _answer(hass, shown, {CONF_UPDATE_INTERVAL: 30})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert loaded.options == {CONF_UPDATE_INTERVAL: 30}
+    assert loaded.runtime_data.update_interval.total_seconds() == 30
+
+
+async def test_a_value_the_app_shows_is_written_down(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    shown = await _options(hass, loaded, "map")
+    assert shown["description_placeholders"] == {"count": str(len(charger.values)), "new": "-"}
+    form = await _choose(hass, shown, "shown")
+    saved = await _answer(hass, form, {"what": "Energy", "value": "8.1 kWh"})
+    assert saved["step_id"] == "saved"
+    assert "`ate` = 8084 (÷ 1000)" in saved["description_placeholders"]["matches"]
+    [note] = await async_load_mapping(hass, loaded.entry_id)
+    assert (note["kind"], note["what"], note["value"]) == ("shown", "Energy", "8.1 kWh")
+    assert note["values"].keys() == charger.values.keys()
+    assert SERIAL not in str(note)
+    end = await _choose(hass, saved, "finish")
+    assert (end["type"], end["reason"]) == (FlowResultType.ABORT, "mapping_saved")
+    assert loaded.options == {}
+
+
+async def test_a_test_shows_what_a_change_in_the_app_did(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    menu = await _options(hass, loaded, "map")
+    charger.values["rbt"] = 6900752833
+    form = await _choose(hass, menu, "test")
+    wait = await _answer(hass, form, {"what": "Current 16 to 10 A"})
+    assert wait["step_id"] == "change"
+    charger.values |= {"rbt": 6900762833, "amp": 10}
+    changed = await _answer(hass, wait, {})
+    assert changed["description_placeholders"] == {
+        "what": "Current 16 to 10 A", "changes": "- `amp`: 16 → 10"}
+    saved = await _answer(hass, changed, {"comment": "worked"})
+    assert saved["step_id"] == "saved"
+    [note] = await async_load_mapping(hass, loaded.entry_id)
+    assert note["changes"] == [{"path": "amp", "before": 16, "after": 10}]
+    assert (note["kind"], note["comment"]) == ("test", "worked")
+
+
+async def test_a_test_that_changed_nothing_is_kept_too(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    form = await _options(hass, loaded, "map", "test")
+    changed = await _answer(hass, await _answer(hass, form, {"what": "Light"}), {})
+    assert changed["description_placeholders"] == {"what": "Light", "changes": "-"}
+    await _answer(hass, changed, {})
+    [note] = await async_load_mapping(hass, loaded.entry_id)
+    assert (note["changes"], note["comment"]) == ([], "")
+
+
+async def test_a_long_list_is_cut(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    form = await _options(hass, loaded, "map", "test")
+    wait = await _answer(hass, form, {"what": "Everything"})
+    charger.values["zzz"] = list(range(40))
+    changed = await _answer(hass, wait, {})
+    lines = changed["description_placeholders"]["changes"].splitlines()
+    assert (len(lines), lines[-1]) == (26, "- … (+15)")
+
+
+async def test_the_guide_says_when_the_charger_does_not_answer(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    menu = await _options(hass, loaded, "map")
+    shown = await _choose(hass, menu, "shown")
+    charger.answer = (503, "")
+    shown = await _answer(hass, shown, {"what": "a", "value": "1"})
+    assert (shown["step_id"], shown["errors"]) == ("shown", {"base": "cannot_connect"})
+    form = await _options(hass, loaded)
+    assert (await _choose(hass, form, "map"))["reason"] == "cannot_connect"
+    charger.answer = None
+    form = await _options(hass, loaded, "map", "test")
+    charger.answer = (503, "")
+    form = await _answer(hass, form, {"what": "a"})
+    assert (form["step_id"], form["errors"]) == ("test", {"base": "cannot_connect"})
+    charger.answer = None
+    wait = await _answer(hass, form, {"what": "a"})
+    charger.answer = (503, "")
+    wait = await _answer(hass, wait, {})
+    assert (wait["step_id"], wait["errors"]) == ("change", {"base": "cannot_connect"})
+    assert await async_load_mapping(hass, loaded.entry_id) == []
+
+
+async def test_only_the_latest_notes_are_kept_and_they_go_with_the_entry(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    for number in range(NOTES_KEPT + 1):
+        await async_add_note(hass, loaded.entry_id, {"number": number})
+    notes = await async_load_mapping(hass, loaded.entry_id)
+    assert (len(notes), notes[0]["number"]) == (NOTES_KEPT, 1)
+    await hass.config_entries.async_remove(loaded.entry_id)
+    assert await async_load_mapping(hass, loaded.entry_id) == []

@@ -1,0 +1,58 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "offers_power": {
+        "default": "mdi:power-plug-outline",
+        "state": {
+          "on": "mdi:power-plug"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:ev-station",
+        "state": {
+          "not_connected": "mdi:power-plug-off-outline",
+          "waiting_for_car": "mdi:car-clock",
+          "charging": "mdi:battery-charging",
+          "waiting_for_cheaper_power": "mdi:clock-outline",
+          "waiting_for_price_limit": "mdi:cash-clock",
+          "paused": "mdi:pause-circle-outline",
+          "done": "mdi:check-circle-outline",
+          "blocked": "mdi:hand-back-right-outline",
+          "error": "mdi:alert-circle-outline"
+        }
+      },
+      "planned_start": {
+        "default": "mdi:clock-start"
+      },
+      "planned_end": {
+        "default": "mdi:clock-end"
+      },
+      "planned_charging_time": {
+        "default": "mdi:timer-outline"
+      },
+      "ready_by": {
+        "default": "mdi:clock-check-outline"
+      },
+      "mode": {
+        "default": "mdi:tune-variant"
+      },
+      "reason": {
+        "default": "mdi:information-outline"
+      },
+      "error": {
+        "default": "mdi:alert-circle-outline",
+        "state": {
+          "none": "mdi:check-circle-outline"
+        }
+      },
+      "wanted_energy": {
+        "default": "mdi:battery-arrow-up-outline"
+      },
+      "restarts": {
+        "default": "mdi:restart"
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "domain": "goe_connect",
+  "name": "go-e Connect",
+  "codeowners": ["@HairingX"],
+  "config_flow": true,
+  "dependencies": [],
+  "dhcp": [
+    {
+      "hostname": "go-echarger*"
+    },
+    {
+      "registered_devices": true
+    }
+  ],
+  "documentation": "https://github.com/HairingX/ha_goe_connect",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/HairingX/ha_goe_connect/issues",
+  "loggers": ["goe_connect"],
+  "requirements": ["goe_connect==0.1.0"],
+  "version": "0.0.0",
+  "zeroconf": [
+    {
+      "type": "_http._tcp.local.",
+      "properties": {
+        "manufacturer": "go-e*"
+      }
+    }
+  ]
+}

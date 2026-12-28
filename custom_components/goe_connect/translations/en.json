@@ -1,0 +1,282 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a go-e charger",
+        "description": "The charger is only read. Nothing is changed on it.",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Add {name}",
+        "description": "A go-e charger was found at {host}. Do you want to add it?"
+      },
+      "reconfigure": {
+        "title": "Change the charger's address",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app."
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Write the charger's address.",
+      "cannot_connect": "Nothing answers at this address. Check that the charger is on, and on the same network.",
+      "no_values": "The device answers, but gives no values. Switch the local HTTP API v2 on in go-e's app."
+    },
+    "abort": {
+      "already_configured": "This charger is already added.",
+      "reconfigure_successful": "The address is changed.",
+      "other_charger": "Another charger answers at this address.",
+      "cannot_connect": "The charger does not answer.",
+      "invalid_host": "The charger gave no address.",
+      "no_values": "The charger gives no values. Switch the local HTTP API v2 on in go-e's app."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "go-e Connect",
+        "menu_options": {
+          "settings": "Settings",
+          "map": "Map the charger"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "update_interval": "Seconds between two readings"
+        },
+        "data_description": {
+          "update_interval": "From 5 to 300. A shorter time loads the charger more."
+        }
+      },
+      "map": {
+        "title": "Map the charger",
+        "description": "The charger has {count} values. Not named in go-e's lists: {new}\n\nHelp find out what they mean. The charger is only read; you make each change yourself in go-e's app.",
+        "menu_options": {
+          "shown": "Write what the app shows",
+          "test": "Make a test",
+          "finish": "Finish"
+        }
+      },
+      "shown": {
+        "title": "Write what the app shows",
+        "data": {
+          "what": "What is it?",
+          "value": "What does it say?"
+        },
+        "data_description": {
+          "what": "As the app calls it, such as \"Charging limit\".",
+          "value": "With its unit, such as \"8.1 kWh\" or \"06:00\"."
+        }
+      },
+      "saved": {
+        "title": "Saved",
+        "description": "**{what}**\n\nThe charger's values that fit:\n{matches}",
+        "menu_options": {
+          "shown": "Write what the app shows",
+          "test": "Make a test",
+          "finish": "Finish"
+        }
+      },
+      "test": {
+        "title": "Make a test",
+        "description": "Change only one thing at a time. Do not change it yet: the charger is read first.",
+        "data": {
+          "what": "What will you change?"
+        },
+        "data_description": {
+          "what": "Such as \"Charging current from 16 to 10 A\"."
+        }
+      },
+      "change": {
+        "title": "Change it now",
+        "description": "Make the change in go-e's app: **{what}**\n\nPress Submit when it is done."
+      },
+      "changed": {
+        "title": "This changed",
+        "description": "**{what}**\n\n{changes}\n\nRemember to change it back in go-e's app.",
+        "data": {
+          "comment": "Comment"
+        },
+        "data_description": {
+          "comment": "Anything we should know. It can be left empty."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The charger did not answer. Try again."
+    },
+    "abort": {
+      "cannot_connect": "The charger did not answer. Try again later.",
+      "mapping_saved": "Thank you. What you found is in the charger's diagnostics. Download them from the three dots on the integration's page, and attach them to a mapping report on GitHub."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "car_connected": {
+        "name": "Car"
+      },
+      "offers_power": {
+        "name": "Offers power"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "not_connected": "Not connected",
+          "waiting_for_car": "Waiting for the car",
+          "charging": "Charging",
+          "waiting_for_cheaper_power": "Waiting for cheaper power",
+          "waiting_for_price_limit": "Waiting for a price below the limit",
+          "paused": "Paused",
+          "done": "Done",
+          "blocked": "Held back",
+          "error": "Error"
+        }
+      },
+      "planned_start": {
+        "name": "Planned start"
+      },
+      "planned_end": {
+        "name": "Planned end"
+      },
+      "planned_charging_time": {
+        "name": "Planned charging time"
+      },
+      "ready_by": {
+        "name": "Ready by"
+      },
+      "mode": {
+        "name": "Charging mode",
+        "state": {
+          "default": "At once",
+          "price": "Below a price",
+          "ready_by": "Ready by a time"
+        }
+      },
+      "reason": {
+        "name": "Reason",
+        "state": {
+          "no_control_data": "No contact with the charge controller",
+          "over_temperature": "Too hot",
+          "access_control": "Waiting for access",
+          "forced_on": "Started by hand",
+          "forced_off": "Stopped by hand",
+          "schedule": "Held back by the schedule",
+          "energy_limit": "Energy limit reached",
+          "price_low": "The price is below the limit",
+          "ready_by_test": "Ready by: test charging",
+          "ready_by_not_enough_time": "Ready by: not enough time to wait",
+          "ready_by": "Ready by: a chosen hour",
+          "ready_by_no_clock": "Ready by: the clock is not set",
+          "solar_surplus": "Solar surplus",
+          "default": "Charging at once",
+          "default_schedule": "Allowed by the schedule",
+          "default_fallback": "Charging at once (fallback)",
+          "price_high_go_e": "The price is above the limit (go-e)",
+          "price_high": "The price is above the limit",
+          "ready_by_waiting": "Ready by: waiting for a chosen hour",
+          "keep_car_awake": "Keeping the car awake",
+          "pause_not_allowed": "Pausing is not allowed",
+          "simulated_unplugging": "Simulating unplugging",
+          "phase_switch": "Switching phases",
+          "minimum_pause": "Minimum pause",
+          "error": "Error",
+          "load_management": "Held back by load management",
+          "ocpp": "Held back by OCPP",
+          "reconnect_delay": "Waiting after a reconnection",
+          "adapter": "Blocked by the adapter",
+          "under_frequency": "Grid frequency too low",
+          "unbalanced_load": "Unbalanced load",
+          "discharging_battery": "The home battery gives power",
+          "grid_monitoring": "Held back by grid monitoring",
+          "ocpp_fallback": "OCPP fallback",
+          "floor_detected": "Charger is on the floor",
+          "ocpp_inoperable": "Taken out of service by OCPP",
+          "under_voltage": "Grid voltage too low",
+          "zero_setpoint": "Told to give no power",
+          "initializing": "Starting up",
+          "failsafe_limit": "Failsafe limit"
+        }
+      },
+      "error": {
+        "name": "Error",
+        "state": {
+          "none": "No error",
+          "residual_current_ac": "Residual current (AC)",
+          "residual_current_dc": "Residual current (DC)",
+          "phase": "Phase fault",
+          "over_voltage": "Voltage too high",
+          "over_current": "Current too high",
+          "diode": "Diode fault",
+          "cable_invalid": "Cable not recognised",
+          "ground_invalid": "No earth connection",
+          "contactor_stuck": "Contactor stuck",
+          "contactor_missing": "Contactor missing",
+          "lock_stuck_open": "Cable lock stuck open",
+          "lock_stuck_locked": "Cable lock stuck locked",
+          "residual_current_unknown": "Residual current",
+          "unknown": "Unknown error",
+          "over_temperature": "Too hot",
+          "no_communication": "No internal communication",
+          "control_pilot_invalid": "Control signal invalid",
+          "residual_current_self_test": "Residual current self-test failed"
+        }
+      },
+      "session_energy": {
+        "name": "Energy since connected"
+      },
+      "total_energy": {
+        "name": "Total energy"
+      },
+      "wanted_energy": {
+        "name": "Energy to charge"
+      },
+      "requested_current": {
+        "name": "Charging current"
+      },
+      "allowed_current": {
+        "name": "Allowed current"
+      },
+      "cable_current": {
+        "name": "Cable limit"
+      },
+      "restarts": {
+        "name": "Restarts"
+      },
+      "phase_power": {
+        "name": "Power L{phase}"
+      },
+      "phase_voltage": {
+        "name": "Voltage L{phase}"
+      },
+      "phase_current": {
+        "name": "Current L{phase}"
+      },
+      "temperature": {
+        "name": "Temperature {number}"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "The charger at {host} does not answer."
+    },
+    "no_values": {
+      "message": "The charger at {host} gives no values. Its local HTTP API v2 may be switched off in go-e's app, or the charger needs a restart."
+    },
+    "other_charger": {
+      "message": "Another charger answers at {host}. Change the address of this one."
+    }
+  }
+}

@@ -1,0 +1,300 @@
+"""Add a charger, find one on the network, change its address, and find out what its values mean."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import Any, Final
+
+import probatio
+from goe_connect import CannotConnectError, GoeError, ValueChange, unnamed
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL,
+    DOMAIN,
+    MAX_UPDATE_INTERVAL,
+    MIN_UPDATE_INTERVAL,
+)
+from .coordinator import GoeConfigEntry, new_charger
+from .mapping import Values, async_add_note, found_changes, made_test, shown_value
+
+_LOGGER = logging.getLogger(__name__)
+
+SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str})
+
+WHAT: Final = "what"
+VALUE: Final = "value"
+COMMENT: Final = "comment"
+LINES_SHOWN: Final = 25
+"""How many values a form lists; the diagnostics have them all."""
+
+
+@dataclass(frozen=True)
+class FoundCharger:
+    """What the flow learns from a charger."""
+
+    host: str
+    serial: str
+    title: str
+
+
+async def _identify(hass: HomeAssistant, host: str) -> FoundCharger | str:
+    """The charger at `host`, or the translation key of why there is none."""
+    if not host:
+        return "invalid_host"
+    charger = new_charger(hass, host)
+    try:
+        state = (await charger.update()).state
+    except CannotConnectError as err:
+        _LOGGER.debug("No charger answers at %s: %s", charger.host, err)
+        return "cannot_connect"
+    except GoeError as err:
+        _LOGGER.debug("No charger's values at %s: %s", charger.host, err)
+        return "no_values"
+    # The library gives no reading without a serial number.
+    return FoundCharger(charger.host, state.serial or "", state.name or state.model or "go-e")
+
+
+class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Set up a charger, recognised by its serial number."""
+
+    VERSION = 1
+    MINOR_VERSION = 1
+
+    _discovered: FoundCharger
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask for the charger's address, and add it."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            found = await _identify(self.hass, str(user_input[CONF_HOST]).strip())
+            if isinstance(found, FoundCharger):
+                await self.async_set_unique_id(found.serial)
+                # The same charger at a new address: move the entry there.
+                self._abort_if_unique_id_configured(updates={CONF_HOST: found.host})
+                return self.async_create_entry(title=found.title, data={CONF_HOST: found.host})
+            errors["base"] = found
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(SCHEMA, user_input),
+            errors=errors,
+        )
+
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
+        """A charger announced itself on the network."""
+        return await self._discovered_at(discovery_info.host)
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """A charger was given an address by the network."""
+        return await self._discovered_at(discovery_info.ip)
+
+    async def _discovered_at(self, host: str) -> ConfigFlowResult:
+        """Offer to add the charger at `host`, or move the entry it already has there."""
+        self._async_abort_entries_match({CONF_HOST: host})
+        found = await _identify(self.hass, host)
+        if not isinstance(found, FoundCharger):
+            return self.async_abort(reason=found)
+        await self.async_set_unique_id(found.serial)
+        self._abort_if_unique_id_configured(updates={CONF_HOST: found.host})
+        self._discovered = found
+        self.context["title_placeholders"] = {"name": found.title}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before adding a discovered charger."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title=self._discovered.title, data={CONF_HOST: self._discovered.host})
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            description_placeholders={"name": self._discovered.title, "host": self._discovered.host},
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the charger's address; it must be the same charger."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            found = await _identify(self.hass, str(user_input[CONF_HOST]).strip())
+            if isinstance(found, FoundCharger):
+                await self.async_set_unique_id(found.serial)
+                self._abort_if_unique_id_mismatch(reason="other_charger")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_HOST: found.host})
+            errors["base"] = found
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                SCHEMA, user_input if user_input is not None else entry.data),
+            errors=errors,
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: GoeConfigEntry) -> GoeOptionsFlow:
+        """The settings of a configured charger, and the guide to its values."""
+        return GoeOptionsFlow()
+
+
+def _lines(texts: list[str]) -> str:
+    """A list for a form, cut where it gets too long to read."""
+    shown = [f"- {text}" for text in texts[:LINES_SHOWN]]
+    if len(texts) > LINES_SHOWN:
+        shown.append(f"- … (+{len(texts) - LINES_SHOWN})")
+    return "\n".join(shown) or "-"
+
+
+class GoeOptionsFlow(OptionsFlowWithReload):
+    """The settings, and a guide that finds out what the charger's values mean. The guide only
+    reads the charger."""
+
+    def __init__(self) -> None:
+        """A flow in which nothing has been read yet."""
+        self._first: Values = {}
+        """The reading the guide started with."""
+        self._before: Values = {}
+        """The reading right before the change of the test under way."""
+        self._what = ""
+        self._found: tuple[ValueChange, ...] = ()
+        self._fitting: list[str] = []
+        """The values that go with what was kept last, as shown."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose between the settings and the guide."""
+        return self.async_show_menu(step_id="init", menu_options=["settings", "map"])
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """How often the charger is read."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        schema = probatio.Schema({
+            probatio.Required(CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL): probatio.All(
+                probatio.Coerce(int),
+                probatio.Range(min=MIN_UPDATE_INTERVAL, max=MAX_UPDATE_INTERVAL)),
+        })
+        return self.async_show_form(
+            step_id="settings",
+            data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
+        )
+
+    # ------------------------------------------------------------------------------- the guide
+
+    async def _read(self) -> Values | None:
+        """Every value the charger has now; None when it does not answer."""
+        entry: GoeConfigEntry = self.config_entry
+        charger = new_charger(self.hass, entry.data[CONF_HOST])
+        try:
+            return await charger.read_everything()
+        except GoeError as err:
+            _LOGGER.info("The guide could not read %s: %s", entry.title, err)
+            return None
+
+    async def async_step_map(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Read every value once, tell which are new, and offer the two ways to find out more."""
+        raw = await self._read()
+        if raw is None:
+            return self.async_abort(reason="cannot_connect")
+        self._first = raw
+        new = unnamed(raw)
+        return self.async_show_menu(
+            step_id="map",
+            menu_options=["shown", "test", "finish"],
+            description_placeholders={
+                "count": str(len(raw)), "new": ", ".join(f"`{key}`" for key in new) or "-"},
+        )
+
+    async def async_step_shown(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Write down a value go-e's app shows, and see which of the charger's can be it."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            raw = await self._read()
+            if raw is None:
+                errors["base"] = "cannot_connect"
+            else:
+                note = shown_value(dt_util.utcnow(), user_input[WHAT], user_input[VALUE], raw)
+                await async_add_note(self.hass, self.config_entry.entry_id, note)
+                self._what = f"{user_input[WHAT]}: {user_input[VALUE]}"
+                self._fitting = [
+                    f"`{match['path']}` = {match['value']}"
+                    + (f" (÷ {match['scale']:g})" if match["scale"] != 1 else "")
+                    for match in note["matches"]]
+                return await self.async_step_saved()
+        return self.async_show_form(
+            step_id="shown",
+            data_schema=self.add_suggested_values_to_schema(probatio.Schema({
+                probatio.Required(WHAT): str, probatio.Required(VALUE): str}), user_input),
+            errors=errors,
+        )
+
+    async def async_step_saved(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show what was kept, and offer the next one."""
+        return self.async_show_menu(
+            step_id="saved",
+            menu_options=["shown", "test", "finish"],
+            description_placeholders={"what": self._what, "matches": _lines(self._fitting)},
+        )
+
+    async def async_step_test(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Say what will be changed in go-e's app, and read the charger right before it."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            raw = await self._read()
+            if raw is None:
+                errors["base"] = "cannot_connect"
+            else:
+                self._what, self._before = user_input[WHAT], raw
+                return await self.async_step_change()
+        return self.async_show_form(
+            step_id="test",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema({probatio.Required(WHAT): str}), user_input),
+            errors=errors,
+        )
+
+    async def async_step_change(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Wait while the change is made in go-e's app, then read the charger again."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            raw = await self._read()
+            if raw is None:
+                errors["base"] = "cannot_connect"
+            else:
+                self._found = found_changes(self._first, self._before, raw)
+                return await self.async_step_changed()
+        return self.async_show_form(
+            step_id="change", data_schema=probatio.Schema({}), errors=errors,
+            description_placeholders={"what": self._what})
+
+    async def async_step_changed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show what changed, and keep it with what the owner says of it."""
+        if user_input is not None:
+            await async_add_note(self.hass, self.config_entry.entry_id, made_test(
+                dt_util.utcnow(), self._what, self._found, user_input.get(COMMENT, "")))
+            self._fitting = [f"`{change.path}`" for change in self._found]
+            return await self.async_step_saved()
+        return self.async_show_form(
+            step_id="changed",
+            data_schema=probatio.Schema({probatio.Optional(COMMENT): str}),
+            description_placeholders={"what": self._what, "changes": _lines([
+                f"`{change.path}`: {change.before} → {change.after}" for change in self._found])},
+        )
+
+    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Say how the result is sent; the settings are left as they are."""
+        return self.async_abort(reason="mapping_saved")

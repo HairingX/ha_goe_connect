@@ -1,0 +1,99 @@
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: The integration has no actions.
+  appropriate-polling:
+    status: done
+    comment: The charger is read every 10 seconds, 5 to 300 as an option. Only the values that are used are asked for, as go-e advises.
+  brands:
+    status: done
+    comment: Shipped in brand/, which Home Assistant serves for custom integrations.
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency: done
+  docs-actions:
+    status: exempt
+    comment: The integration has no actions.
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration has no actions.
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: The update coordinator logs once when the charger stops answering and once when it answers again.
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: The charger's local HTTP API has no credentials.
+  test-coverage: done
+
+  # Gold
+  devices:
+    status: done
+    comment: The charger.
+  diagnostics: done
+  discovery-update-info:
+    status: done
+    comment: A configured charger discovered at a new address has its entry moved there.
+  discovery:
+    status: done
+    comment: By what the charger announces with mDNS, and by its host name on the network. Not tried on a real charger yet.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: An entry is one charger.
+  entity-category:
+    status: done
+    comment: Reasons, faults and electrical details are diagnostics; status, plan, power and energy are not.
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: done
+    comment: What is measured per phase, the limits, the signal strength and the restarts are disabled by default.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues:
+    status: exempt
+    comment: Nothing the charger reports needs its owner to act in Home Assistant.
+  stale-devices:
+    status: exempt
+    comment: An entry is one charger, removed with it.
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: done
+    comment: The client uses Home Assistant's shared aiohttp session.
+  strict-typing:
+    status: done
+    comment: pyright strict reports no errors; the library ships py.typed.

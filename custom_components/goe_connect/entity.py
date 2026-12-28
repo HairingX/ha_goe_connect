@@ -1,0 +1,52 @@
+"""What every entity of a charger builds on."""
+
+from __future__ import annotations
+
+from abc import abstractmethod
+
+from goe_connect import Reading
+from homeassistant.core import callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity, EntityDescription
+
+from .const import DOMAIN, MANUFACTURER
+from .coordinator import GoeCoordinator
+
+
+class GoeEntity(Entity):
+    """An entity on the charger's device, kept as the coordinator's latest reading says."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, coordinator: GoeCoordinator, description: EntityDescription) -> None:
+        """The entity `description` tells of, named by its translation key."""
+        self.coordinator = coordinator
+        self.entity_description = description
+        state = coordinator.data.state
+        self._attr_unique_id = f"{coordinator.serial}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.serial)},
+            manufacturer=MANUFACTURER,
+            model=state.model,
+            name=coordinator.config_entry.title,
+            serial_number=coordinator.serial,
+            sw_version=state.firmware,
+            configuration_url=f"http://{coordinator.charger.host}",
+        )
+
+    @abstractmethod
+    def show(self, reading: Reading) -> None:
+        """Take over what `reading` says of this entity."""
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the coordinator from now on."""
+        self.async_on_remove(self.coordinator.async_add_listener(self._updated))
+
+    @callback
+    def _updated(self) -> None:
+        # An old reading is never shown as the charger's present one.
+        self._attr_available = self.coordinator.last_update_success
+        if self._attr_available:
+            self.show(self.coordinator.data)
+        self.async_write_ha_state()

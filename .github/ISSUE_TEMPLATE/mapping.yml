@@ -1,0 +1,38 @@
+name: Mapping report
+description: What you found out with Configure > Map the charger.
+labels: ["mapping"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for helping. What you wrote down and tested is in the diagnostics, under
+        "mapping". The charger's address, serial number, networks and cards are never in them.
+        Danish is fine.
+  - type: input
+    id: model
+    attributes:
+      label: Your charger
+      description: As go-e calls it, such as "go-eCharger Gemini flex 2.0, 11 kW".
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Version of go-e Connect
+      description: Settings > Devices & services > go-e Connect.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Settings > Devices & services > go-e Connect > the three dots > Download diagnostics.
+        Attach the file here.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Something you are unsure of, or a value you miss.
