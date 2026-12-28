@@ -43,6 +43,10 @@ class GoeEntity(Entity):
         """Follow the coordinator from now on."""
         self.async_on_remove(self.coordinator.async_add_listener(self._updated))
 
+    async def async_update(self) -> None:
+        """Read the charger now, when a person or an automation asks for it."""
+        await self.coordinator.async_request_refresh()
+
     @callback
     def _updated(self) -> None:
         # An old reading is never shown as the charger's present one.

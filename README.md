@@ -71,8 +71,8 @@ current, the cable's limit, signal strength, restarts and *Offers power*.
 
 ### The plan
 
-The four entities of the plan have a value only while a car is connected, the charging mode is
-*Ready by a time*, and nobody has started or stopped the charger by hand. The plan is the charger's
+The four entities of the plan have a value only while a car is connected and not done, the charging
+mode is *Ready by a time*, and nobody has started or stopped the charger by hand. The plan is the charger's
 own: Home Assistant shows it and calculates nothing. The charger works it out again all the time, so
 it can change, for example when new prices arrive.
 
@@ -92,8 +92,10 @@ Send a message when the car is done:
 triggers:
   - trigger: state
     entity_id: sensor.charger_status
-    from: charging
     to: done
+    not_from:
+      - unavailable
+      - unknown
 actions:
   - action: notify.send_message
     target:
@@ -124,7 +126,8 @@ has every value the charger gives, also those nobody knows yet, how they were un
 you found with *Map the charger*.
 
 The serial number, the charger's name and address, networks, cards, keys and server addresses are
-taken out. Of a value nobody knows, texts are replaced by their length.
+taken out, also where you wrote them in *Map the charger*. Of a value nobody knows, only its shape
+and its whole numbers are kept. Look the file through before you share it all the same.
 
 ## How the data is updated
 
@@ -134,7 +137,7 @@ entities are unavailable until it does: an old value is never shown as the prese
 ## Known limitations
 
 - Nothing can be changed on the charger from this integration.
-- If Home Assistant restarts while a full car is still connected, and the charger waits for its next
+- If Home Assistant restarts, or the settings are changed, while a full car is still connected, and the charger waits for its next
   hour, the status is *Waiting for cheaper power* until the charger offers power again.
 - When the car stops within a minute after it was offered power, *Done* comes when that minute is
   over.

@@ -27,6 +27,15 @@ async def test_the_charger_is_a_device(hass: HomeAssistant, loaded: MockConfigEn
             device.serial_number) == ("Charger", "go-e", "go-eCharger_V5", "59.4", SERIAL)
 
 
+async def test_a_firmware_update_is_shown(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    charger.values["fwv"] = "60.6"
+    await later()
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), loaded.entry_id)
+    assert device.sw_version == "60.6"
+
+
 @pytest.mark.parametrize("answer", [(404, "Not found"), (200, "no values")])
 async def test_setup_is_tried_again_when_the_charger_gives_no_values(
     hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger,

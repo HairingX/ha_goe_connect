@@ -160,6 +160,37 @@ async def test_a_discovered_charger_that_moved_has_its_entry_moved(
     assert entry.data == {CONF_HOST: charger.host}
 
 
+async def test_a_charger_waiting_as_discovered_can_be_added_by_its_address(
+    hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _discover(hass, _announced(monkeypatch, charger))
+    assert (await _add(hass, charger.host))["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def test_another_charger_waiting_as_discovered_is_refused_as_this_one(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    charger.values["sse"] = "000002"
+    await _discover(hass, _announced(monkeypatch, charger))
+    shown = cast(Step, await loaded.start_reconfigure_flow(hass))
+    assert (await _enter(hass, shown, charger.host))["reason"] == "other_charger"
+
+
+async def test_two_chargers_that_changed_addresses_are_told_apart(
+    hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The address announced is one that another entry has."""
+    this = MockConfigEntry(domain=DOMAIN, unique_id=SERIAL, data={CONF_HOST: "192.0.2.1"})
+    other = MockConfigEntry(domain=DOMAIN, unique_id="000002", data={CONF_HOST: charger.host})
+    this.add_to_hass(hass)
+    other.add_to_hass(hass)
+    await _discover(hass, _announced(monkeypatch, charger))
+    assert this.data == {CONF_HOST: charger.host}
+
+
 async def test_a_discovered_device_that_gives_no_values_is_not_offered(
     hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -233,6 +264,21 @@ async def test_a_test_shows_what_a_change_in_the_app_did(
     [note] = await async_load_mapping(hass, loaded.entry_id)
     assert note["changes"] == [{"path": "amp", "before": 16, "after": 10}]
     assert (note["kind"], note["comment"]) == ("test", "worked")
+
+
+async def test_nothing_private_that_is_written_is_kept(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    charger.values["wifis"] = [{"ssid": "HomeNet", "key": "pass-word"}]
+    form = await _options(hass, loaded, "map", "shown")
+    saved = await _answer(hass, form, {"what": "WiFi homenet", "value": SERIAL})
+    assert "homenet" not in str(saved["description_placeholders"]).casefold()
+    form = await _choose(hass, saved, "test")
+    wait = await _answer(hass, form, {"what": "Join HomeNet"})
+    await _answer(hass, await _answer(hass, wait, {}), {"comment": "with pass-word"})
+    text = str(await async_load_mapping(hass, loaded.entry_id)).casefold()
+    for private in ("homenet", "pass-word", SERIAL):
+        assert private not in text, private
 
 
 async def test_a_test_that_changed_nothing_is_kept_too(

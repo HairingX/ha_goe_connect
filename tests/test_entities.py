@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import json
+import math
+from typing import cast
+
 import pytest
 from goe_connect.testing import SimulatedCharger
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import Later, state
@@ -55,6 +60,62 @@ async def test_a_charging_car(
     assert state(hass, "sensor.charger_power").state == "10.35"
     assert state(hass, "binary_sensor.charger_charging").state == "on"
     assert state(hass, "binary_sensor.charger_car").state == "on"
+
+
+async def test_the_planned_end_stays_while_the_car_charges(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    end = state(hass, "sensor.charger_planned_end").state
+    plan = cast(dict[str, object], charger.values["atp"])
+    charger.values |= {"car": 2, "modelStatus": 10, "alw": True, "atp": plan | {
+        "neededTime": "00:04:36", "remainingTime": "02:18:00"}}
+    await later()
+    assert state(hass, "sensor.charger_planned_end").state == end
+    assert state(hass, "sensor.charger_planned_charging_time").state == "4.6"
+
+
+async def test_a_car_that_is_done_has_no_plan(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    charger.values["wh"] = 8084
+    await later()
+    assert state(hass, "sensor.charger_status").state == "done"
+    assert state(hass, "sensor.charger_planned_start").state == STATE_UNKNOWN
+
+
+async def test_temperatures_the_charger_gives_later_get_their_sensors(
+    hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    charger.values["tma"] = None
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.charger_temperature_1") is None
+    charger.values["tma"] = [20.5]
+    await later()
+    assert state(hass, "sensor.charger_temperature_1").state == "20.5"
+    assert hass.states.get("sensor.charger_temperature_2") is None
+
+
+async def test_a_number_that_is_no_measurement_is_unknown_and_never_the_old_one(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    charger.answer = (200, json.dumps(charger.values | {"nrg": [math.nan] * 16, "rbt": math.inf}))
+    await later()
+    assert state(hass, "sensor.charger_power").state == STATE_UNKNOWN
+    assert state(hass, "sensor.charger_status").state == "waiting_for_cheaper_power"
+
+
+async def test_the_charger_is_read_at_once_when_asked(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    assert await async_setup_component(hass, "homeassistant", {})
+    charger.values["amp"] = 10
+    await hass.services.async_call(
+        "homeassistant", "update_entity", {"entity_id": ["sensor.charger_charging_current"]},
+        blocking=True)
+    await hass.async_block_till_done()
+    assert state(hass, "sensor.charger_charging_current").state == "10"
 
 
 async def test_no_car(

@@ -25,7 +25,7 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
@@ -54,7 +54,7 @@ def _slugs(kind: type[IntEnum]) -> list[str]:
 
 def _planned[T](read: Callable[[ChargingPlan], T | None]) -> Callable[[Reading], T | None]:
     """What `read` finds in the charger's plan; None without one."""
-    return lambda reading: None if (plan := reading.state.plan) is None else read(plan)
+    return lambda reading: None if (plan := reading.plan) is None else read(plan)
 
 
 def _minutes(length: timedelta) -> float:
@@ -295,10 +295,19 @@ async def async_setup_entry(
     entry: GoeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the sensors this charger has."""
+    """Add the sensors this charger has, and later those it turns out to have."""
     coordinator = entry.runtime_data
-    async_add_entities(
-        GoeSensor(coordinator, each) for each in SENSORS if each.exists(coordinator.data))
+    missing = list(SENSORS)
+
+    @callback
+    def add_found() -> None:
+        found = [each for each in missing if each.exists(coordinator.data)]
+        if found:
+            missing[:] = [each for each in missing if each not in found]
+            async_add_entities(GoeSensor(coordinator, each) for each in found)
+
+    add_found()
+    entry.async_on_unload(coordinator.async_add_listener(add_found))
 
 
 class GoeSensor(GoeEntity, SensorEntity):

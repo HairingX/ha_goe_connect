@@ -69,6 +69,7 @@
       },
       "shown": {
         "title": "Write what the app shows",
+        "description": "Do not write names, passwords or card numbers.",
         "data": {
           "what": "What is it?",
           "value": "What does it say?"
@@ -108,7 +109,7 @@
           "comment": "Comment"
         },
         "data_description": {
-          "comment": "Anything we should know. It can be left empty."
+          "comment": "Anything we should know, but no names or passwords. It can be left empty."
         }
       }
     },

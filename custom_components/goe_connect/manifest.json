@@ -7,9 +7,6 @@
   "dhcp": [
     {
       "hostname": "go-echarger*"
-    },
-    {
-      "registered_devices": true
     }
   ],
   "documentation": "https://github.com/HairingX/ha_goe_connect",

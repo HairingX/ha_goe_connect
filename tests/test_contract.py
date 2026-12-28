@@ -11,6 +11,7 @@ import re
 import subprocess
 from collections.abc import Iterator, Mapping
 from enum import Enum
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any, cast
 
@@ -113,10 +114,13 @@ def test_the_domain_is_the_folder_the_zip_and_the_librarys_name() -> None:
 
 
 def test_a_charger_is_discovered_by_what_it_announces_and_by_its_host_name() -> None:
+    """Home Assistant compares both in lower case. The names are those a V4 and a V5 gave."""
     manifest = _manifest()
-    assert manifest["zeroconf"] == [
-        {"type": "_http._tcp.local.", "properties": {"manufacturer": "go-e*"}}]
-    assert manifest["dhcp"] == [{"hostname": "go-echarger*"}, {"registered_devices": True}]
+    [announced], [named] = manifest["zeroconf"], manifest["dhcp"]
+    assert announced["type"] == "_http._tcp.local."
+    assert fnmatch("go-e", announced["properties"]["manufacturer"])
+    assert not fnmatch("another maker", announced["properties"]["manufacturer"])
+    assert fnmatch("go-echarger_123456", named["hostname"])
 
 
 GO_E_ICONS = {

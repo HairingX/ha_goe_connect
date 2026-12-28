@@ -9,6 +9,7 @@ from goe_connect import CannotConnectError, Charger, GoeClient, GoeError, Readin
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -41,6 +42,7 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         )
         self.charger = new_charger(hass, entry.data[CONF_HOST])
         self.serial = entry.unique_id or ""
+        self._firmware: str | None = None
 
     async def _async_update_data(self) -> Reading:
         placeholders = {"host": self.charger.host}
@@ -56,4 +58,13 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             # The address now belongs to another charger, whose meter must not be taken for this one's.
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="other_charger",
                                translation_placeholders=placeholders)
+        if reading.state.firmware != self._firmware:
+            self._firmware = reading.state.firmware
+            self._show_firmware()
         return reading
+
+    def _show_firmware(self) -> None:
+        """Show the charger's firmware on its device, once it has one."""
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(registry, self.config_entry.entry_id):
+            registry.async_update_device(device.id, sw_version=self._firmware)

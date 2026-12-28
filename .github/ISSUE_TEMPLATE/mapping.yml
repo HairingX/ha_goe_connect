@@ -6,7 +6,7 @@ body:
     attributes:
       value: >-
         Thank you for helping. What you wrote down and tested is in the diagnostics, under
-        "mapping". The charger's address, serial number, networks and cards are never in them.
+        "mapping". The charger's address, serial number, networks and cards are taken out.
         Danish is fine.
   - type: input
     id: model

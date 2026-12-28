@@ -9,7 +9,7 @@
           "host": "Adresse"
         },
         "data_description": {
-          "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e's app eller i din router. Det lokale HTTP API skal være slået til i go-e's app."
+          "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e-appen eller i din router. Det lokale HTTP-API skal være slået til i go-e-appen."
         }
       },
       "discovery_confirm": {
@@ -22,14 +22,14 @@
           "host": "Adresse"
         },
         "data_description": {
-          "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e's app eller i din router. Det lokale HTTP API skal være slået til i go-e's app."
+          "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e-appen eller i din router. Det lokale HTTP-API skal være slået til i go-e-appen."
         }
       }
     },
     "error": {
       "invalid_host": "Skriv laderens adresse.",
       "cannot_connect": "Der er ingen, der svarer på adressen. Kontrollér, at laderen er tændt og er på samme netværk.",
-      "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP API v2 til i go-e's app."
+      "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen."
     },
     "abort": {
       "already_configured": "Denne lader er allerede tilføjet.",
@@ -37,7 +37,7 @@
       "other_charger": "Det er en anden lader, der svarer på adressen.",
       "cannot_connect": "Laderen svarer ikke.",
       "invalid_host": "Laderen gav ingen adresse.",
-      "no_values": "Laderen giver ingen værdier. Slå det lokale HTTP API v2 til i go-e's app."
+      "no_values": "Laderen giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen."
     }
   },
   "options": {
@@ -60,7 +60,7 @@
       },
       "map": {
         "title": "Kortlæg laderen",
-        "description": "Laderen har {count} værdier. Ikke nævnt i go-e's lister: {new}\n\nHjælp med at finde ud af, hvad de betyder. Laderen bliver kun aflæst. Du laver selv hver ændring i go-e's app.",
+        "description": "Laderen har {count} værdier. Ikke nævnt i go-e's lister: {new}\n\nHjælp med at finde ud af, hvad de betyder. Laderen bliver kun aflæst. Du laver selv hver ændring i go-e-appen.",
         "menu_options": {
           "shown": "Skriv, hvad appen viser",
           "test": "Lav en test",
@@ -69,6 +69,7 @@
       },
       "shown": {
         "title": "Skriv, hvad appen viser",
+        "description": "Skriv ikke navne, adgangskoder eller kortnumre.",
         "data": {
           "what": "Hvad er det?",
           "value": "Hvad står der?"
@@ -99,16 +100,16 @@
       },
       "change": {
         "title": "Skift det nu",
-        "description": "Lav ændringen i go-e's app: **{what}**\n\nTryk på Send, når det er gjort."
+        "description": "Lav ændringen i go-e-appen: **{what}**\n\nTryk på Send, når det er gjort."
       },
       "changed": {
         "title": "Det her ændrede sig",
-        "description": "**{what}**\n\n{changes}\n\nHusk at stille det tilbage i go-e's app.",
+        "description": "**{what}**\n\n{changes}\n\nHusk at stille det tilbage i go-e-appen.",
         "data": {
           "comment": "Kommentar"
         },
         "data_description": {
-          "comment": "Noget, vi bør vide. Feltet må gerne være tomt."
+          "comment": "Noget, vi bør vide, men ingen navne eller adgangskoder. Feltet må gerne være tomt."
         }
       }
     },
@@ -165,7 +166,7 @@
         }
       },
       "reason": {
-        "name": "Begrundelse",
+        "name": "Årsag",
         "state": {
           "no_control_data": "Ingen kontakt med ladestyringen",
           "over_temperature": "For varm",
@@ -273,7 +274,7 @@
       "message": "Laderen på {host} svarer ikke."
     },
     "no_values": {
-      "message": "Laderen på {host} giver ingen værdier. Det lokale HTTP API v2 er måske slået fra i go-e's app, eller laderen skal genstartes."
+      "message": "Laderen på {host} giver ingen værdier. Det lokale HTTP-API v2 er måske slået fra i go-e-appen, eller laderen skal genstartes."
     },
     "other_charger": {
       "message": "Det er en anden lader, der svarer på {host}. Skift adressen på denne."

@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
-from goe_connect import ValueChange, changes, matches, redact
+from goe_connect import ValueChange, changes, matches, redact, scrub, secrets
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
@@ -42,11 +42,12 @@ async def async_remove_mapping(hass: HomeAssistant, entry_id: str) -> None:
 def shown_value(at: datetime, what: str, value: str, raw: Values) -> Plain:
     """A value go-e's app shows, with the charger's values that can be it and all it had then.
 
-    Nothing private is in it.
+    Nothing private the charger has is in it, also when it was written down.
     """
-    shared = redact(raw)
+    shared, private = redact(raw), secrets(raw)
     return {
-        "kind": "shown", "at": at.isoformat(), "what": what, "value": value,
+        "kind": "shown", "at": at.isoformat(), "what": scrub(what, private),
+        "value": scrub(value, private),
         "matches": [{"path": match.path, "value": match.value, "scale": match.scale}
                     for match in matches(shared, value)],
         "values": shared,
@@ -67,10 +68,17 @@ def found_changes(
     return changes(redact(before), redact(after), drifting)
 
 
-def made_test(at: datetime, what: str, found: Iterable[ValueChange], comment: str) -> Plain:
-    """One thing changed in go-e's app, and which values changed with it."""
+def made_test(
+    at: datetime, what: str, found: Iterable[ValueChange], comment: str, raw: Values
+) -> Plain:
+    """One thing changed in go-e's app, and which values changed with it.
+
+    Nothing private the charger has, as `raw` shows it, is in it.
+    """
+    private = secrets(raw)
     return {
-        "kind": "test", "at": at.isoformat(), "what": what, "comment": comment,
+        "kind": "test", "at": at.isoformat(), "what": scrub(what, private),
+        "comment": scrub(comment, private),
         "changes": [{"path": change.path, "before": change.before, "after": change.after}
                     for change in found],
     }

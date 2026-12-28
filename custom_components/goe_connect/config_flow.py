@@ -76,7 +76,8 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             found = await _identify(self.hass, str(user_input[CONF_HOST]).strip())
             if isinstance(found, FoundCharger):
-                await self.async_set_unique_id(found.serial)
+                # The same charger can also wait to be added as discovered.
+                await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 # The same charger at a new address: move the entry there.
                 self._abort_if_unique_id_configured(updates={CONF_HOST: found.host})
                 return self.async_create_entry(title=found.title, data={CONF_HOST: found.host})
@@ -96,8 +97,10 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self._discovered_at(discovery_info.ip)
 
     async def _discovered_at(self, host: str) -> ConfigFlowResult:
-        """Offer to add the charger at `host`, or move the entry it already has there."""
-        self._async_abort_entries_match({CONF_HOST: host})
+        """Offer to add the charger at `host`, or move the entry it already has there.
+
+        The charger is always asked who it is: two can have changed addresses.
+        """
         found = await _identify(self.hass, host)
         if not isinstance(found, FoundCharger):
             return self.async_abort(reason=found)
@@ -129,7 +132,7 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             found = await _identify(self.hass, str(user_input[CONF_HOST]).strip())
             if isinstance(found, FoundCharger):
-                await self.async_set_unique_id(found.serial)
+                await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 self._abort_if_unique_id_mismatch(reason="other_charger")
                 return self.async_update_reload_and_abort(
                     entry, data_updates={CONF_HOST: found.host})
@@ -227,7 +230,7 @@ class GoeOptionsFlow(OptionsFlowWithReload):
             else:
                 note = shown_value(dt_util.utcnow(), user_input[WHAT], user_input[VALUE], raw)
                 await async_add_note(self.hass, self.config_entry.entry_id, note)
-                self._what = f"{user_input[WHAT]}: {user_input[VALUE]}"
+                self._what = f"{note['what']}: {note['value']}"
                 self._fitting = [
                     f"`{match['path']}` = {match['value']}"
                     + (f" (÷ {match['scale']:g})" if match["scale"] != 1 else "")
@@ -285,7 +288,8 @@ class GoeOptionsFlow(OptionsFlowWithReload):
         """Show what changed, and keep it with what the owner says of it."""
         if user_input is not None:
             await async_add_note(self.hass, self.config_entry.entry_id, made_test(
-                dt_util.utcnow(), self._what, self._found, user_input.get(COMMENT, "")))
+                dt_util.utcnow(), self._what, self._found, user_input.get(COMMENT, ""),
+                self._before))
             self._fitting = [f"`{change.path}`" for change in self._found]
             return await self.async_step_saved()
         return self.async_show_form(
