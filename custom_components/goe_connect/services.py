@@ -6,7 +6,7 @@ from datetime import time
 from typing import Any, cast
 
 import probatio
-from goe_connect import WEEKDAYS, Rule, rules
+from goe_connect import WEEKDAYS, Rule
 from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -59,7 +59,9 @@ async def _send_power(call: ServiceCall) -> None:
 
 
 async def _get_schedule(call: ServiceCall) -> ServiceResponse:
-    found = rules(_coordinator(call).data.values)
+    charger = _coordinator(call).charger
+    # As it is now, since a rule is set and deleted by its number.
+    found = await asked(charger.read_rules(), charger.host)
     if found is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_there")
     return {"rules": [None if rule is None else {

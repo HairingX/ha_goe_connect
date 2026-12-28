@@ -75,6 +75,9 @@ async def test_a_problem_is_told_and_can_be_mended(
     assert result["errors"] == {"base": "no_values"}
     result = await _enter(hass, result, "127.0.0.1:1")
     assert result["errors"] == {"base": "cannot_connect"}
+    charger.answer = (200, '{"sse": "000009", "typ": "controller"}')
+    result = await _enter(hass, result, charger.host)
+    assert result["errors"] == {"base": "not_a_charger"}
     charger.answer = None
     result = await _enter(hass, result, charger.host)
     assert result["type"] is FlowResultType.CREATE_ENTRY

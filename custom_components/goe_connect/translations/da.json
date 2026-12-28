@@ -29,7 +29,8 @@
     "error": {
       "invalid_host": "Skriv laderens adresse.",
       "cannot_connect": "Der er ingen, der svarer på adressen. Kontrollér, at laderen er tændt og er på samme netværk.",
-      "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen."
+      "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen.",
+      "not_a_charger": "Der svarer måske noget fra go-e her, men det er ikke en lader, vi kender, eller den siger ikke, hvad den er."
     },
     "abort": {
       "already_configured": "Denne lader er allerede tilføjet.",
@@ -37,7 +38,8 @@
       "other_charger": "Det er en anden lader, der svarer på adressen.",
       "cannot_connect": "Laderen svarer ikke.",
       "invalid_host": "Laderen gav ingen adresse.",
-      "no_values": "Laderen giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen."
+      "no_values": "Laderen giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen.",
+      "not_a_charger": "Der svarer måske noget fra go-e her, men det er ikke en lader, vi kender, eller den siger ikke, hvad den er."
     }
   },
   "options": {

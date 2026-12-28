@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.goe_connect.const import CONF_UPDATE_INTERVAL, DOMAIN
@@ -111,6 +112,21 @@ async def test_unloading_stops_the_readings(
     asked = len(charger.asked)
     await later()
     assert len(charger.asked) == asked
+
+
+async def test_an_entity_this_version_does_not_have_is_removed(
+    hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{SERIAL}_wanted_energy", config_entry=config_entry)
+    kept = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{SERIAL}_total_energy", config_entry=config_entry)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(old.entity_id) is None
+    assert registry.async_get(kept.entity_id) is not None
 
 
 async def test_only_the_values_needed_are_read(

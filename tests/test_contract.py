@@ -9,7 +9,7 @@ import ipaddress
 import json
 import re
 import subprocess
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping
 from enum import Enum
 from fnmatch import fnmatch
 from pathlib import Path
@@ -27,19 +27,9 @@ from goe_connect import (
     Reason,
 )
 from homeassistant.const import __version__ as HA_VERSION
-from homeassistant.helpers.entity import EntityDescription
 from packaging.version import Version
 
-from custom_components.goe_connect import PLATFORMS
-from custom_components.goe_connect.binary_sensor import BINARY_SENSORS
-from custom_components.goe_connect.button import BUTTON_DESCRIPTIONS
-from custom_components.goe_connect.number import NUMBER_DESCRIPTIONS
-from custom_components.goe_connect.select import SELECT_DESCRIPTIONS
-from custom_components.goe_connect.sensor import SENSORS
-from custom_components.goe_connect.switch import SWITCH_DESCRIPTIONS
-from custom_components.goe_connect.text import TEXT_DESCRIPTIONS
-from custom_components.goe_connect.time import TIME_DESCRIPTIONS
-from custom_components.goe_connect.update import FIRMWARE
+from custom_components.goe_connect import DESCRIBED
 
 INTEGRATION = Path(__file__).parents[1] / "custom_components" / "goe_connect"
 REPOSITORY = INTEGRATION.parents[1]
@@ -173,22 +163,9 @@ def test_every_choice_is_named() -> None:
                 name for name, _ in detail.choices}, detail.name
 
 
-DESCRIBED: Mapping[str, Sequence[EntityDescription]] = {
-    "binary_sensor": BINARY_SENSORS,
-    "button": BUTTON_DESCRIPTIONS,
-    "number": NUMBER_DESCRIPTIONS,
-    "select": SELECT_DESCRIPTIONS,
-    "sensor": SENSORS,
-    "switch": SWITCH_DESCRIPTIONS,
-    "text": TEXT_DESCRIPTIONS,
-    "time": TIME_DESCRIPTIONS,
-    "update": [FIRMWARE],
-}
-
-
 def test_every_entity_is_named_and_has_an_icon() -> None:
     names, icons = _translations("en")["entity"], _json(INTEGRATION / "icons.json")["entity"]
-    assert set(names) == set(DESCRIBED) == {str(platform) for platform in PLATFORMS}
+    assert set(names) == set(DESCRIBED)
     for platform, described in DESCRIBED.items():
         keys = {each.translation_key for each in described if each.translation_key is not None}
         assert keys == set(names[platform]), platform

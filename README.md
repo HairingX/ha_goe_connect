@@ -89,8 +89,8 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 ### Disabled until you enable them
 
 Most owners need none of these, so they are there but disabled. Open the device, choose the
-disabled entities, and enable what you want; Home Assistant remembers it. What your charger does
-not have, is not there at all.
+disabled entities, and enable what you want; Home Assistant remembers it. What your charger
+does not give, is not there at all.
 
 | Group | What |
 |---|---|

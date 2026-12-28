@@ -32,6 +32,9 @@ from .history import Events, async_note_firmware
 
 _LOGGER = logging.getLogger(__name__)
 
+NOTE_TRIES = 5
+"""How many times every value is asked for after a start or a new firmware: it loads the charger."""
+
 type GoeConfigEntry = ConfigEntry[GoeCoordinator]
 
 
@@ -40,10 +43,10 @@ def new_charger(hass: HomeAssistant, host: str) -> Charger:
     return Charger(GoeClient(async_get_clientsession(hass), host))
 
 
-async def asked(telling: Awaitable[None], host: str) -> None:
+async def asked[T](telling: Awaitable[T], host: str) -> T:
     """Wait for the charger at `host` to do as it is told, with its errors as Home Assistant's."""
     try:
-        await telling
+        return await telling
     except NotPossibleError as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key=err.reason,
@@ -85,6 +88,7 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         self._firmware: str | None = None
         self._noted: str | None = None
         """The firmware whose values have been noted."""
+        self._tries = NOTE_TRIES
 
     async def _async_update_data(self) -> Reading:
         placeholders = {"host": self.charger.host}
@@ -99,13 +103,15 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="no_values",
                                translation_placeholders=placeholders) from err
         if reading.state.serial != self.serial:
+            self.events.add("read", "another charger answers")
             # The address now belongs to another charger, whose meter must not be taken for this one's.
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="other_charger",
                                translation_placeholders=placeholders)
         if reading.state.firmware != self._firmware:
             self._firmware = reading.state.firmware
             self._show_firmware()
-        if reading.state.firmware != self._noted:
+            self._tries = NOTE_TRIES
+        if reading.state.firmware != self._noted and self._tries > 0:
             await self._note_firmware(reading.state.firmware)
         return reading
 
@@ -114,10 +120,11 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
 
         It is only for the diagnostics, so nothing else waits for it to succeed.
         """
-        self._noted = firmware
+        self._tries -= 1
         try:
             await async_note_firmware(self.hass, self.config_entry.entry_id, firmware,
                                       self.charger.read_everything)
+            self._noted = firmware
         except GoeError as err:
             self.events.add("read everything", err)
 

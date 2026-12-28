@@ -29,7 +29,8 @@
     "error": {
       "invalid_host": "Write the charger's address.",
       "cannot_connect": "Nothing answers at this address. Check that the charger is on, and on the same network.",
-      "no_values": "The device answers, but gives no values. Switch the local HTTP API v2 on in go-e's app."
+      "no_values": "The device answers, but gives no values. Switch the local HTTP API v2 on in go-e's app.",
+      "not_a_charger": "Something of go-e's may answer here, but it is not a charger we know, or it does not say what it is."
     },
     "abort": {
       "already_configured": "This charger is already added.",
@@ -37,7 +38,8 @@
       "other_charger": "Another charger answers at this address.",
       "cannot_connect": "The charger does not answer.",
       "invalid_host": "The charger gave no address.",
-      "no_values": "The charger gives no values. Switch the local HTTP API v2 on in go-e's app."
+      "no_values": "The charger gives no values. Switch the local HTTP API v2 on in go-e's app.",
+      "not_a_charger": "Something of go-e's may answer here, but it is not a charger we know, or it does not say what it is."
     }
   },
   "options": {

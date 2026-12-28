@@ -11,6 +11,7 @@ from goe_connect import (
     PRIVATE_TEXTS,
     CannotConnectError,
     GoeError,
+    NotAChargerError,
     NotPossibleError,
     NotTakenError,
     RefusedError,
@@ -81,6 +82,9 @@ async def _identify(hass: HomeAssistant, host: str) -> FoundCharger | str:
     except CannotConnectError as err:
         _LOGGER.debug("No charger answers at %s: %s", charger.host, err)
         return "cannot_connect"
+    except NotAChargerError as err:
+        _LOGGER.debug("No charger at %s: %s", charger.host, err)
+        return "not_a_charger"
     except GoeError as err:
         _LOGGER.debug("No charger's values at %s: %s", charger.host, err)
         return "no_values"
