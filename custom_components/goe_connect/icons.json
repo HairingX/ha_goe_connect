@@ -17,6 +17,8 @@
           "charging": "mdi:battery-charging",
           "waiting_for_cheaper_power": "mdi:clock-outline",
           "waiting_for_price_limit": "mdi:cash-clock",
+          "waiting_for_schedule": "mdi:calendar-clock",
+          "waiting_for_activation": "mdi:card-account-details-outline",
           "paused": "mdi:pause-circle-outline",
           "done": "mdi:check-circle-outline",
           "blocked": "mdi:hand-back-right-outline",

@@ -11,10 +11,13 @@ This version only reads the charger: nothing is changed on it.
 
 | Charger | Tested on a real one |
 |---|---|
-| go-eCharger V5, firmware 59.4 | yes |
-| Other go-e chargers with the local HTTP API v2 | no |
+| Gemini 2.0 and Gemini flex 2.0 (V5) | yes, with firmware 59.4 |
+| Gemini and Gemini flex (V4) | no |
+| HOME+ and HOMEfix (V3) | no |
+| CORE and PRO | no |
 
-Another go-e charger most likely works too, as they share the API. Does a value look wrong or is
+Those not tested most likely work too, as they share the local HTTP API v2. The charger must be on
+your network by Wi-Fi or Ethernet; a mobile connection alone is not enough. Does a value look wrong or is
 one missing? See [Map the charger](#map-the-charger).
 
 ## What you can use it for
@@ -55,11 +58,11 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 
 | Entity | What it shows |
 |---|---|
-| Status | Not connected, Waiting for the car, Charging, Waiting for cheaper power, Waiting for a price below the limit, Paused, Done, Held back or Error |
+| Status | Not connected, Waiting for the car, Charging, Waiting for cheaper power, Waiting for a price below the limit, Waiting for the scheduler, Activation required, Paused, Done, Held back or Error |
 | Planned start, Planned end | The hours the charger has chosen itself |
 | Planned charging time | How long it means to charge |
 | Ready by | When the charge must be finished |
-| Charging mode | At once, Below a price, or Ready by a time |
+| Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
 | Reason | Why the charger gives power, or does not, in its own words |
 | Car, Charging, Problem | Whether a car is connected, is charging, and whether the charger reports a fault |
 | Power, Total energy, Energy since connected | What it measures |
@@ -72,7 +75,7 @@ current, the cable's limit, signal strength, restarts and *Offers power*.
 ### The plan
 
 The four entities of the plan have a value only while a car is connected and not done, the charging
-mode is *Ready by a time*, and nobody has started or stopped the charger by hand. The plan is the charger's
+mode is *Daily Trip*, and nobody has started or stopped the charger by hand. The plan is the charger's
 own: Home Assistant shows it and calculates nothing. The charger works it out again all the time, so
 it can change, for example when new prices arrive.
 

@@ -139,6 +139,8 @@
           "charging": "Lader",
           "waiting_for_cheaper_power": "Venter på billigere strøm",
           "waiting_for_price_limit": "Venter på en pris under grænsen",
+          "waiting_for_schedule": "Venter på ladetimeren",
+          "waiting_for_activation": "Aktivering påkrævet",
           "paused": "Sat på pause",
           "done": "Færdig",
           "blocked": "Holdt tilbage",
@@ -160,9 +162,9 @@
       "mode": {
         "name": "Lademåde",
         "state": {
-          "default": "Med det samme",
-          "price": "Under en pris",
-          "ready_by": "Klar til et tidspunkt"
+          "default": "Basic (med det samme)",
+          "price": "Eco (under en pris)",
+          "ready_by": "Daily Trip (klar til et tidspunkt)"
         }
       },
       "reason": {
@@ -170,23 +172,23 @@
         "state": {
           "no_control_data": "Ingen kontakt med ladestyringen",
           "over_temperature": "For varm",
-          "access_control": "Venter på adgang",
+          "access_control": "Aktivering påkrævet",
           "forced_on": "Startet manuelt",
           "forced_off": "Stoppet manuelt",
-          "schedule": "Holdt tilbage af tidsplanen",
+          "schedule": "Holdt tilbage af ladetimeren",
           "energy_limit": "Energigrænsen er nået",
           "price_low": "Prisen er under grænsen",
-          "ready_by_test": "Klar til: prøveladning",
-          "ready_by_not_enough_time": "Klar til: ikke tid nok til at vente",
-          "ready_by": "Klar til: en valgt time",
-          "ready_by_no_clock": "Klar til: uret er ikke stillet",
+          "ready_by_test": "Daily Trip: prøveladning",
+          "ready_by_not_enough_time": "Daily Trip: ikke tid nok til at vente",
+          "ready_by": "Daily Trip: en valgt time",
+          "ready_by_no_clock": "Daily Trip: uret er ikke stillet",
           "solar_surplus": "Overskud af solstrøm",
           "default": "Lader med det samme",
-          "default_schedule": "Tilladt af tidsplanen",
+          "default_schedule": "Tilladt af ladetimeren",
           "default_fallback": "Lader med det samme (reserve)",
           "price_high_go_e": "Prisen er over grænsen (go-e)",
           "price_high": "Prisen er over grænsen",
-          "ready_by_waiting": "Klar til: venter på en valgt time",
+          "ready_by_waiting": "Daily Trip: venter på en valgt time",
           "keep_car_awake": "Holder bilen vågen",
           "pause_not_allowed": "Pause er ikke tilladt",
           "simulated_unplugging": "Simulerer, at stikket tages ud",
@@ -221,7 +223,7 @@
           "over_current": "For høj strøm",
           "diode": "Diodefejl",
           "cable_invalid": "Kablet genkendes ikke",
-          "ground_invalid": "Ingen jordforbindelse",
+          "ground_invalid": "Jordingsfejl",
           "contactor_stuck": "Kontaktoren sidder fast",
           "contactor_missing": "Kontaktoren mangler",
           "lock_stuck_open": "Kabellåsen sidder fast åben",
@@ -229,7 +231,7 @@
           "residual_current_unknown": "Fejlstrøm",
           "unknown": "Ukendt fejl",
           "over_temperature": "For varm",
-          "no_communication": "Ingen intern kommunikation",
+          "no_communication": "Intern kommunikationsfejl",
           "control_pilot_invalid": "Ugyldigt styresignal",
           "residual_current_self_test": "Selvtest af fejlstrøm mislykkedes"
         }
