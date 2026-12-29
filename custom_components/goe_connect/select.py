@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from goe_connect import CHOICES, ChoiceSetting, Reading
+from goe_connect import CARS, CHOICES, ChoiceSetting, Reading, car
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -41,6 +41,11 @@ SELECT_DESCRIPTIONS = tuple(
 )
 
 
+CAR = SelectEntityDescription(
+    key="car", translation_key="car", options=[each.name for each in CARS])
+"""The car, which sets what that car needs along with it."""
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: GoeConfigEntry,
@@ -50,6 +55,26 @@ async def async_setup_entry(
     add_those_found(entry, async_add_entities, SELECT_DESCRIPTIONS,
                     lambda each, reading: offered(entry, each.setting)
                     and each.setting.exists(reading.values), GoeSelect)
+    add_those_found(entry, async_add_entities, [CAR],
+                    lambda _, reading: "ct" in reading.values, GoeCar)
+
+
+class GoeCar(GoeEntity, SelectEntity):
+    """The car that charges here."""
+
+    def __init__(self, coordinator: GoeCoordinator, description: SelectEntityDescription) -> None:
+        """The car of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over which car `reading` says is chosen; unknown for one that is not in the list."""
+        found = car(reading.values)
+        self._attr_current_option = None if found is None else found.name
+
+    async def async_select_option(self, option: str) -> None:
+        """Choose the car `option`."""
+        await self.coordinator.async_set_car(next(each for each in CARS if each.name == option))
 
 
 class GoeSelect(GoeEntity, SelectEntity):

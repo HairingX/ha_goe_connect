@@ -192,6 +192,16 @@ async def test_a_moment_stays_the_same_while_the_charger_speaks_of_the_same(
 
 
 @pytest.mark.usefixtures("every_entity_enabled")
+async def test_a_long_text_from_the_charger_is_cut_to_what_home_assistant_takes(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger, later: Later,
+) -> None:
+    charger.values["cle"] = "e" * 400
+    await later()
+    assert state(hass, "sensor.charger_cloud_error").state == "e" * 255
+
+
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_each_charger_has_its_own_moments(
     hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
     charger: SimulatedCharger,

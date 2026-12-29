@@ -62,6 +62,7 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 | Entity | What it sets |
 |---|---|
 | Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
+| Car | The car that charges, from the list of go-e's app. It sets what that car needs with it: the lowest current, whether and how long it is paused, and whether it has to be woken. The phases are changed only for a car that has one phase. *Unknown* is a car that is not in the list |
 | Ready by | The time of day the car must be ready, in Daily Trip |
 | Energy to charge | How much to charge by then, in Daily Trip |
 | Energy limit | Stop after this much, in every mode. 0 is no limit |
@@ -107,9 +108,6 @@ does not give, is not there at all.
 
 *Highest current that can be set* protects your installation. Never set it higher than what your
 electrician allows. The limits with an adapter stop at 16 A, which is what its plug is made for.
-
-The car chosen in go-e's app also sets the lowest current, pauses, simulated unplugging and phases that
-suit it. *Car* here sets only the name: set the others yourself, or choose the car in the app.
 
 A changed Modbus port counts when Modbus is switched off and on again.
 

@@ -410,6 +410,78 @@
       "failsafe_countdown": {
         "name": "Failsafe countdown"
       },
+      "wifi_channel": {
+        "name": "Wi-Fi channel"
+      },
+      "wifi_bandwidth": {
+        "name": "Wi-Fi bandwidth"
+      },
+      "networks_in_reach": {
+        "name": "Wi-Fi networks in reach"
+      },
+      "controllers_found": {
+        "name": "Controllers found"
+      },
+      "network_route": {
+        "name": "Network route"
+      },
+      "solar_data_source": {
+        "name": "Solar data source"
+      },
+      "mqtt_error": {
+        "name": "MQTT error"
+      },
+      "ocpp_error": {
+        "name": "OCPP error"
+      },
+      "cloud_error": {
+        "name": "Cloud error"
+      },
+      "solar_current_change": {
+        "name": "Solar current change"
+      },
+      "solar_power_change": {
+        "name": "Solar power change"
+      },
+      "size": {
+        "name": "Charger size"
+      },
+      "wifi_searched": {
+        "name": "Wi-Fi last searched"
+      },
+      "solar_calculated": {
+        "name": "Solar last calculated"
+      },
+      "solar_surplus_calculated": {
+        "name": "Solar surplus last calculated"
+      },
+      "solar_data_received": {
+        "name": "Solar data last received"
+      },
+      "phase_switch_wished": {
+        "name": "Phase switch wished since"
+      },
+      "mqtt_connected_since": {
+        "name": "MQTT connected since"
+      },
+      "mqtt_failed": {
+        "name": "MQTT last failed"
+      },
+      "ocpp_connected_since": {
+        "name": "OCPP connected since"
+      },
+      "ocpp_accepted_since": {
+        "name": "OCPP accepted since"
+      },
+      "ocpp_transaction_ended": {
+        "name": "OCPP transaction ended"
+      },
+      "ocpp_failed": {
+        "name": "OCPP last failed"
+      },
+      "controller_searched": {
+        "name": "Controller last searched for"
+      },
       "average_power": {
         "name": "Average power"
       },
@@ -606,6 +678,23 @@
         "state": {
           "nominal": "Nominal power",
           "actual": "Actual power"
+        }
+      },
+      "wifi_connecting": {
+        "name": "Wi-Fi connection step",
+        "state": {
+          "idle": "Idle",
+          "scanning": "Searching",
+          "connecting": "Connecting",
+          "connected": "Connected"
+        }
+      },
+      "internet_time_status": {
+        "name": "Internet time status",
+        "state": {
+          "not_set": "Not set",
+          "set": "Set",
+          "setting": "Being set"
         }
       }
     },
@@ -1046,6 +1135,29 @@
           "actual": "Actual power"
         }
       },
+      "car": {
+        "name": "Car",
+        "state": {
+          "standard": "Standard",
+          "citroen_c_zero": "Citroën C-Zero",
+          "cupra_born": "Cupra Born",
+          "cupra_born_alternative": "Cupra Born (alternative)",
+          "dacia_spring": "Dacia Spring",
+          "ford_explorer": "Ford Explorer",
+          "kia_soul": "Kia Soul",
+          "mercedes": "Mercedes",
+          "mitsubishi_i_miev": "Mitsubishi i-MiEV",
+          "opel_corsa_e": "Opel Corsa-e",
+          "peugeot_ion": "Peugeot iOn",
+          "porsche_taycan": "Porsche Taycan",
+          "renault_zoe": "Renault Zoe",
+          "skoda_enyaq": "Škoda Enyaq",
+          "ssangyong": "SsangYong",
+          "vw_id_before_3_2": "VW ID (software before 3.2)",
+          "vw_id_3_2": "VW ID (software 3.2 to 4.1)",
+          "vw_id_5": "VW ID (software 5)"
+        }
+      },
       "summer_time": {
         "name": "Summer time",
         "state": {
@@ -1148,9 +1260,6 @@
       },
       "name": {
         "name": "Charger's name"
-      },
-      "car_type": {
-        "name": "Car"
       },
       "time_zone_name": {
         "name": "Time zone name"

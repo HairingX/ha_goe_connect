@@ -19,6 +19,7 @@ import goe_connect
 import pytest
 import yaml
 from goe_connect import (
+    CARS,
     CHOICES,
     DETAILS,
     PRIVATE_TEXTS,
@@ -155,6 +156,7 @@ def test_every_state_the_library_knows_is_named(
 
 def test_every_choice_is_named() -> None:
     names = _translations("en")["entity"]
+    assert set(names["select"]["car"]["state"]) == {each.name for each in CARS}
     for setting in CHOICES:
         assert set(names["select"][setting.name]["state"]) == set(setting.choices), setting.name
     for detail in DETAILS:

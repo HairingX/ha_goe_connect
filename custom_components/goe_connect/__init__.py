@@ -20,7 +20,7 @@ from .entity import offered
 from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
-from .select import SELECT_DESCRIPTIONS
+from .select import CAR, SELECT_DESCRIPTIONS
 from .sensor import SENSORS
 from .services import async_setup_services
 from .switch import SWITCH_DESCRIPTIONS
@@ -32,7 +32,7 @@ DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
     Platform.BINARY_SENSOR: BINARY_SENSORS,
     Platform.BUTTON: BUTTON_DESCRIPTIONS,
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
-    Platform.SELECT: SELECT_DESCRIPTIONS,
+    Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
     Platform.SENSOR: SENSORS,
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,

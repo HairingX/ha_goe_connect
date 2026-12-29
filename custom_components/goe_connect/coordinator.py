@@ -9,6 +9,7 @@ from datetime import timedelta
 from goe_connect import (
     Action,
     CannotConnectError,
+    Car,
     Charger,
     GoeClient,
     GoeError,
@@ -131,6 +132,10 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
     async def async_set[T](self, setting: Setting[T], value: T) -> None:
         """Set the charger, see that it has taken it, and show what it then says."""
         await self._told(setting.name, self.charger.set(setting, value))
+
+    async def async_set_car(self, wanted: Car) -> None:
+        """Choose the car, with what it needs, and show what the charger then says."""
+        await self._told("car", self.charger.set_car(wanted))
 
     async def async_run(self, action: Action) -> None:
         """Tell the charger to do something, and show what it then says."""

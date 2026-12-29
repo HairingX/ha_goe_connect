@@ -410,6 +410,78 @@
       "failsafe_countdown": {
         "name": "Sikkerhedsgrænse: nedtælling"
       },
+      "wifi_channel": {
+        "name": "Wi-Fi-kanal"
+      },
+      "wifi_bandwidth": {
+        "name": "Wi-Fi-båndbredde"
+      },
+      "networks_in_reach": {
+        "name": "Wi-Fi-netværk inden for rækkevidde"
+      },
+      "controllers_found": {
+        "name": "Fundne controllere"
+      },
+      "network_route": {
+        "name": "Netværksrute"
+      },
+      "solar_data_source": {
+        "name": "Kilde til soldata"
+      },
+      "mqtt_error": {
+        "name": "MQTT-fejl"
+      },
+      "ocpp_error": {
+        "name": "OCPP-fejl"
+      },
+      "cloud_error": {
+        "name": "Fejl fra skyen"
+      },
+      "solar_current_change": {
+        "name": "Solstrøm: ændring af strøm"
+      },
+      "solar_power_change": {
+        "name": "Solstrøm: ændring af effekt"
+      },
+      "size": {
+        "name": "Laderens størrelse"
+      },
+      "wifi_searched": {
+        "name": "Wi-Fi sidst søgt"
+      },
+      "solar_calculated": {
+        "name": "Solstrøm sidst beregnet"
+      },
+      "solar_surplus_calculated": {
+        "name": "Overskud af solstrøm sidst beregnet"
+      },
+      "solar_data_received": {
+        "name": "Soldata sidst modtaget"
+      },
+      "phase_switch_wished": {
+        "name": "Faseskift ønsket siden"
+      },
+      "mqtt_connected_since": {
+        "name": "MQTT forbundet siden"
+      },
+      "mqtt_failed": {
+        "name": "MQTT sidst fejlet"
+      },
+      "ocpp_connected_since": {
+        "name": "OCPP forbundet siden"
+      },
+      "ocpp_accepted_since": {
+        "name": "OCPP godkendt siden"
+      },
+      "ocpp_transaction_ended": {
+        "name": "OCPP-transaktion afsluttet"
+      },
+      "ocpp_failed": {
+        "name": "OCPP sidst fejlet"
+      },
+      "controller_searched": {
+        "name": "Controller sidst søgt"
+      },
       "average_power": {
         "name": "Gennemsnitlig effekt"
       },
@@ -606,6 +678,23 @@
         "state": {
           "nominal": "Nominel effekt",
           "actual": "Aktuel effekt"
+        }
+      },
+      "wifi_connecting": {
+        "name": "Wi-Fi: forbindelsestrin",
+        "state": {
+          "idle": "Inaktiv",
+          "scanning": "Søger",
+          "connecting": "Forbinder",
+          "connected": "Forbundet"
+        }
+      },
+      "internet_time_status": {
+        "name": "Tid fra internettet: status",
+        "state": {
+          "not_set": "Ikke stillet",
+          "set": "Stillet",
+          "setting": "Bliver stillet"
         }
       }
     },
@@ -1046,6 +1135,29 @@
           "actual": "Aktuel effekt"
         }
       },
+      "car": {
+        "name": "Bil",
+        "state": {
+          "standard": "Standard",
+          "citroen_c_zero": "Citroën C-Zero",
+          "cupra_born": "Cupra Born",
+          "cupra_born_alternative": "Cupra Born (alternativ)",
+          "dacia_spring": "Dacia Spring",
+          "ford_explorer": "Ford Explorer",
+          "kia_soul": "Kia Soul",
+          "mercedes": "Mercedes",
+          "mitsubishi_i_miev": "Mitsubishi i-MiEV",
+          "opel_corsa_e": "Opel Corsa-e",
+          "peugeot_ion": "Peugeot iOn",
+          "porsche_taycan": "Porsche Taycan",
+          "renault_zoe": "Renault Zoe",
+          "skoda_enyaq": "Škoda Enyaq",
+          "ssangyong": "SsangYong",
+          "vw_id_before_3_2": "VW ID (software før 3.2)",
+          "vw_id_3_2": "VW ID (software 3.2 til 4.1)",
+          "vw_id_5": "VW ID (software 5)"
+        }
+      },
       "summer_time": {
         "name": "Sommertid",
         "state": {
@@ -1148,9 +1260,6 @@
       },
       "name": {
         "name": "Laderens navn"
-      },
-      "car_type": {
-        "name": "Bil"
       },
       "time_zone_name": {
         "name": "Tidszonens navn"
