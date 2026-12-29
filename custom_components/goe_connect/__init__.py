@@ -65,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
 
 
 async def _reload(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Set the charger up anew when its settings or its owner's cars have changed."""
+    """Set the charger up anew when its settings have changed."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 

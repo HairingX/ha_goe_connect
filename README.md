@@ -113,15 +113,15 @@ A changed Modbus port counts when Modbus is switched off and on again.
 
 *Temporary current limit* is taken off by the charger about 10 minutes after it was last set.
 
-### A car of your own
+### A car that is not in the list
 
-Is your car not in the list of *Car*, or does it behave otherwise than the list says, as a new version of a
-model can? On the integration's page, choose **Add a car**, and give it a name and what it needs. It then
-is a choice in *Car*, and the charger is given that name. You can change and delete it there too. The name
-is left out of the diagnostics.
+Choose *Standard* in *Car*, and set what your car needs one by one: *Lowest charging current*, *Pausing
+allowed*, *Shortest pause*, *Simulate unplugging* and *Phases*. All but *Phases* are disabled until you
+enable them (see *Disabled until you enable them*). That is all the list holds for a car: how
+it is paused and woken. How fast it charges is up to the car and *Charging current*.
 
-The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
-current*, so a version that only charges faster needs no car of its own.
+Another name than those of the list is never given to the charger, as go-e's app stops working on a
+charger whose car has a name the app does not know.
 
 ### Consumer or installer
 

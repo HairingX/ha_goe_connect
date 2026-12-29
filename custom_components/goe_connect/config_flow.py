@@ -23,9 +23,7 @@ from goe_connect import (
 from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
-    ConfigSubentryFlow,
     OptionsFlow,
-    SubentryFlowResult,
 )
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
@@ -34,16 +32,6 @@ from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
 
-from .cars import (
-    CAN_PAUSE,
-    LOWEST_CURRENT,
-    NAME,
-    ONE_PHASE,
-    PAUSE,
-    SUBENTRY_CAR,
-    WOKEN,
-    described,
-)
 from .const import (
     CONF_INSTALLER,
     CONF_UPDATE_INTERVAL,
@@ -79,6 +67,7 @@ WHO: Final = "who"
 CONSUMER: Final = "consumer"
 INSTALLER: Final = "installer"
 CONFIRM: Final = "confirm"
+NAME: Final = "name"
 PLACE: Final = "place"
 PASSWORD: Final = "password"
 CARD_NUMBER: Final = "card_number"
@@ -236,14 +225,6 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
             updates={CONF_HOST: found.host},
             reload_on_update=entry is None or not entry.update_listeners)
 
-    @classmethod
-    @callback
-    def async_get_supported_subentry_types(
-        cls, config_entry: GoeConfigEntry
-    ) -> dict[str, type[ConfigSubentryFlow]]:
-        """A charger's owner can describe cars of their own."""
-        return {SUBENTRY_CAR: CarFlow}
-
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: GoeConfigEntry) -> GoeOptionsFlow:
@@ -257,58 +238,6 @@ def _lines(texts: list[str]) -> str:
     if len(texts) > LINES_SHOWN:
         shown.append(f"- … (+{len(texts) - LINES_SHOWN})")
     return "\n".join(shown) or "-"
-
-
-CAR_SCHEMA = probatio.Schema({
-    probatio.Required(NAME): str,
-    probatio.Required(LOWEST_CURRENT, default=6): probatio.All(
-        probatio.Coerce(int), probatio.Range(min=6, max=32)),
-    probatio.Required(CAN_PAUSE, default=True): bool,
-    probatio.Required(PAUSE, default=0): probatio.All(
-        probatio.Coerce(int), probatio.Range(min=0, max=3600)),
-    probatio.Required(WOKEN, default=False): bool,
-    probatio.Required(ONE_PHASE, default=False): bool,
-})
-
-
-class CarFlow(ConfigSubentryFlow):
-    """Describe a car that is not in go-e's list, or one that behaves otherwise."""
-
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        """Add a car."""
-        return await self._car("user", user_input)
-
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Change a car."""
-        return await self._car("reconfigure", user_input)
-
-    async def _car(self, step: str, user_input: dict[str, Any] | None) -> SubentryFlowResult:
-        entry = self._get_entry()
-        changed = self._get_reconfigure_subentry() if step == "reconfigure" else None
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            try:
-                car = described(user_input)
-            except NotPossibleError as err:
-                errors[str(err).split(":")[0]] = err.reason
-            else:
-                same = car.name.casefold()
-                if any(other.unique_id == same and other is not changed
-                       for other in entry.subentries.values()):
-                    errors[NAME] = "name_taken"
-                elif changed is None:
-                    return self.async_create_entry(
-                        title=car.name, data=user_input | {NAME: car.name}, unique_id=same)
-                else:
-                    return self.async_update_and_abort(
-                        entry, changed, title=car.name, data=user_input | {NAME: car.name},
-                        unique_id=same)
-        shown = user_input or (changed.data if changed is not None else None)
-        return self.async_show_form(
-            step_id=step, data_schema=self.add_suggested_values_to_schema(CAR_SCHEMA, shown),
-            errors=errors)
 
 
 class GoeOptionsFlow(OptionsFlow):

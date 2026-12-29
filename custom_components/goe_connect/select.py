@@ -9,7 +9,6 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .cars import own_cars
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import (
     GoeEntity,
@@ -61,24 +60,24 @@ async def async_setup_entry(
 
 
 class GoeCar(GoeEntity, SelectEntity):
-    """The car that charges here."""
+    """The car that charges here, from go-e's list.
+
+    No other name is given to the charger: go-e's app stops working with one it does not know.
+    """
 
     def __init__(self, coordinator: GoeCoordinator, description: SelectEntityDescription) -> None:
-        """The car of the coordinator's charger, from go-e's list and its owner's own."""
+        """The car of the coordinator's charger."""
         super().__init__(coordinator, description)
-        self._own = own_cars(coordinator.config_entry)
-        self._attr_options = [each.name for each in (*CARS, *self._own)]
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:
-        """Take over which car `reading` says is chosen; unknown for one that is not in the list."""
-        found = car(reading.values, self._own)
+        """Take over which car `reading` says is chosen; unknown for a name that is not in the list."""
+        found = car(reading.values)
         self._attr_current_option = None if found is None else found.name
 
     async def async_select_option(self, option: str) -> None:
         """Choose the car `option`."""
-        await self.coordinator.async_set_car(next(
-            each for each in (*CARS, *self._own) if each.name == option), self._own)
+        await self.coordinator.async_set_car(next(each for each in CARS if each.name == option))
 
 
 class GoeSelect(GoeEntity, SelectEntity):

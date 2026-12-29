@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from goe_connect import CARS
 from goe_connect.testing import SimulatedCharger
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -164,6 +165,8 @@ async def test_the_car_is_chosen_with_what_it_needs(
 ) -> None:
     car = "select.charger_car"
     assert state(hass, car).state == "standard"
+    # Only go-e's own: its app stops working with a name it does not know.
+    assert state(hass, car).attributes["options"] == [each.name for each in CARS]
     await _call(hass, "select.select_option", car, option="renault_zoe")
     assert dict(charger.was_set) == {
         "ct": "renaultZoe", "mca": 10, "acp": True, "su": True, "mcpd": 0}
@@ -171,6 +174,27 @@ async def test_the_car_is_chosen_with_what_it_needs(
     charger.values["ct"] = "a car from the future"
     await later()
     assert state(hass, car).state == "unknown"
+    await _call(hass, "select.select_option", car, option="skoda_enyaq")
+    assert (charger.values["ct"], state(hass, car).state) == ("SkodaEnyaq", "skoda_enyaq")
+
+
+async def test_a_charger_that_does_not_know_cars_has_no_car_to_choose(
+    hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    del charger.values["ct"]
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("select.charger_car") is None
+    assert hass.states.get("select.charger_charging_mode") is not None
+
+
+async def test_the_phases_are_set_free_again_after_a_car_that_has_one(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    for option in ("dacia_spring", "skoda_enyaq", "renault_zoe"):
+        await _call(hass, "select.select_option", "select.charger_car", option=option)
+    assert [value for key, value in charger.was_set if key == "psm"] == [1, 0]
 
 
 async def test_only_what_most_owners_use_is_enabled(

@@ -1370,9 +1370,6 @@
     },
     "not_taken": {
       "message": "Laderen sagde ja, men gjorde det ikke."
-    },
-    "name_taken": {
-      "message": "Der findes allerede en bil med det navn."
     }
   },
   "selector": {
@@ -1492,60 +1489,6 @@
           "name": "Nummer",
           "description": "Hvilken regel."
         }
-      }
-    }
-  },
-  "config_subentries": {
-    "car": {
-      "entry_type": "Bil",
-      "initiate_flow": {
-        "user": "Tilføj en bil"
-      },
-      "step": {
-        "user": {
-          "title": "Tilføj en bil",
-          "description": "Beskriv en bil, der ikke står på listen, eller en, der opfører sig anderledes, end listen siger. Så kan den vælges i *Bil*.",
-          "data": {
-            "name": "Navn",
-            "lowest_current": "Laveste strøm (A)",
-            "can_pause": "Tåler pauser",
-            "pause": "Korteste pause (sekunder)",
-            "woken": "Skal vækkes efter en pause",
-            "one_phase": "Lader kun på én fase"
-          },
-          "data_description": {
-            "name": "Laderen får dette navn.",
-            "lowest_current": "Laderen tilbyder aldrig bilen mindre. 6 passer til de fleste biler.",
-            "can_pause": "Slå det fra for en bil, der ikke lader igen, når laderen har holdt den tilbage.",
-            "pause": "Nogle biler kræver, at en pause varer et stykke tid, for eksempel 120 sekunder. 0 for ingen korteste pause.",
-            "woken": "Laderen lader så et øjeblik, som om stikket blev taget ud. Det vækker en bil, der er faldet i søvn."
-          }
-        },
-        "reconfigure": {
-          "title": "Ret bilen",
-          "description": "Laderen får de nye værdier, næste gang bilen bliver valgt.",
-          "data": {
-            "name": "Navn",
-            "lowest_current": "Laveste strøm (A)",
-            "can_pause": "Tåler pauser",
-            "pause": "Korteste pause (sekunder)",
-            "woken": "Skal vækkes efter en pause",
-            "one_phase": "Lader kun på én fase"
-          },
-          "data_description": {
-            "name": "Laderen får dette navn.",
-            "lowest_current": "Laderen tilbyder aldrig bilen mindre. 6 passer til de fleste biler.",
-            "can_pause": "Slå det fra for en bil, der ikke lader igen, når laderen har holdt den tilbage.",
-            "pause": "Nogle biler kræver, at en pause varer et stykke tid, for eksempel 120 sekunder. 0 for ingen korteste pause.",
-            "woken": "Laderen lader så et øjeblik, som om stikket blev taget ud. Det vækker en bil, der er faldet i søvn."
-          }
-        }
-      },
-      "error": {
-        "wrong_form": "Skriv et navn.",
-        "too_long": "Højst 64 tegn.",
-        "name_taken": "Der findes allerede en bil med det navn.",
-        "out_of_range": "Det er uden for, hvad en lader tager imod."
       }
     }
   }

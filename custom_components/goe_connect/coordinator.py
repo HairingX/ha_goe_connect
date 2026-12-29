@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Iterable
+from collections.abc import Awaitable
 from datetime import timedelta
 
 from goe_connect import (
@@ -133,9 +133,9 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         """Set the charger, see that it has taken it, and show what it then says."""
         await self._told(setting.name, self.charger.set(setting, value))
 
-    async def async_set_car(self, wanted: Car, own_cars: Iterable[Car]) -> None:
+    async def async_set_car(self, wanted: Car) -> None:
         """Choose the car, with what it needs, and show what the charger then says."""
-        await self._told("car", self.charger.set_car(wanted, own_cars))
+        await self._told("car", self.charger.set_car(wanted))
 
     async def async_run(self, action: Action) -> None:
         """Tell the charger to do something, and show what it then says."""

@@ -1370,9 +1370,6 @@
     },
     "not_taken": {
       "message": "The charger said yes, but did not do it."
-    },
-    "name_taken": {
-      "message": "There is a car of that name already."
     }
   },
   "selector": {
@@ -1492,60 +1489,6 @@
           "name": "Number",
           "description": "Which rule."
         }
-      }
-    }
-  },
-  "config_subentries": {
-    "car": {
-      "entry_type": "Car",
-      "initiate_flow": {
-        "user": "Add a car"
-      },
-      "step": {
-        "user": {
-          "title": "Add a car",
-          "description": "Describe a car that is not in the list, or one that behaves otherwise than the list says. It then is a choice in *Car*.",
-          "data": {
-            "name": "Name",
-            "lowest_current": "Lowest current (A)",
-            "can_pause": "Can be paused",
-            "pause": "Shortest pause (seconds)",
-            "woken": "Has to be woken after a pause",
-            "one_phase": "Charges on one phase only"
-          },
-          "data_description": {
-            "name": "The charger is given this name.",
-            "lowest_current": "The charger never offers the car less. 6 is right for most cars.",
-            "can_pause": "Switch it off for a car that does not charge again after the charger has held it back.",
-            "pause": "Some cars need a pause to last, such as 120 seconds. 0 for no shortest pause.",
-            "woken": "The charger then pretends to unplug the car for a moment, which wakes a car that has fallen asleep."
-          }
-        },
-        "reconfigure": {
-          "title": "Change the car",
-          "description": "The charger gets the new values the next time this car is chosen.",
-          "data": {
-            "name": "Name",
-            "lowest_current": "Lowest current (A)",
-            "can_pause": "Can be paused",
-            "pause": "Shortest pause (seconds)",
-            "woken": "Has to be woken after a pause",
-            "one_phase": "Charges on one phase only"
-          },
-          "data_description": {
-            "name": "The charger is given this name.",
-            "lowest_current": "The charger never offers the car less. 6 is right for most cars.",
-            "can_pause": "Switch it off for a car that does not charge again after the charger has held it back.",
-            "pause": "Some cars need a pause to last, such as 120 seconds. 0 for no shortest pause.",
-            "woken": "The charger then pretends to unplug the car for a moment, which wakes a car that has fallen asleep."
-          }
-        }
-      },
-      "error": {
-        "wrong_form": "Write a name.",
-        "too_long": "At most 64 characters.",
-        "name_taken": "There is a car of that name already.",
-        "out_of_range": "It is outside what a charger takes."
       }
     }
   }
