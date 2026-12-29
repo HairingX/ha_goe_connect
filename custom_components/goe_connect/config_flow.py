@@ -1,9 +1,10 @@
-"""Add a charger, find one on the network, change its address, and find out what its values mean."""
+"""Add a charger, find one on the network, change its address and password, and find out what its
+values mean."""
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
@@ -18,14 +19,17 @@ from goe_connect import (
     NotTakenError,
     RefusedError,
     ValueChange,
+    WrongPasswordError,
     unnamed,
 )
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
@@ -40,19 +44,21 @@ from .const import (
     MAX_UPDATE_INTERVAL,
     MIN_UPDATE_INTERVAL,
 )
-from .coordinator import GoeConfigEntry, new_charger
+from .coordinator import GoeConfigEntry, new_charger, new_live
 from .mapping import Values, async_add_note, found_changes, made_test, shown_value
 
 _LOGGER = logging.getLogger(__name__)
 
-SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str})
-
-CLEAR: Final = "clear"
-"""The connections to empty: a form cannot tell an emptied field from one left alone."""
-
 # Home Assistant's own type of a selector is not complete.
 HIDDEN: Any = cast(Any, selector).TextSelector(
     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
+
+PASSWORD_SCHEMA = probatio.Schema({probatio.Optional(CONF_PASSWORD): HIDDEN})
+"""The charger's own password, with which it is followed live. Without it the charger is read."""
+SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str}).extend(PASSWORD_SCHEMA.schema)
+
+CLEAR: Final = "clear"
+"""The connections to empty: a form cannot tell an emptied field from one left alone."""
 
 CONNECTION_SCHEMA = probatio.Schema({
     **{probatio.Optional(setting.name): str if "topic" in setting.name else HIDDEN
@@ -109,6 +115,46 @@ async def _identify(hass: HomeAssistant, host: str) -> FoundCharger | str:
     return FoundCharger(charger.host, state.serial or "", state.name or state.model or "go-e")
 
 
+async def _not_followed(hass: HomeAssistant, host: str, password: str | None) -> dict[str, str]:
+    """Why the charger at `host` cannot be followed live with `password`, by the form's field;
+    nothing when it can, or when no password is given.
+
+    The connection is made and ended again: a password is only kept once it is seen to be taken.
+    """
+    if password is None:
+        return {}
+    live = new_live(hass, host, password)
+    try:
+        await live.start()
+    except WrongPasswordError:
+        return {CONF_PASSWORD: "wrong_password"}
+    except GoeError as err:
+        _LOGGER.debug("The charger at %s cannot be followed live: %s", live.host, err)
+        return {"base": "live_cannot_connect"}
+    finally:
+        await live.stop()
+    return {}
+
+
+def _entry_data(host: str, password: str | None) -> dict[str, str]:
+    """What an entry keeps of a charger: a password only when there is one."""
+    return {CONF_HOST: host} | ({CONF_PASSWORD: password} if password else {})
+
+
+def _asked_every(entry: GoeConfigEntry | None = None) -> dict[str, str]:
+    """For a form: how many seconds pass between two readings of a charger that is not followed."""
+    seconds: int = DEFAULT_UPDATE_INTERVAL
+    if entry is not None:
+        seconds = entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+    return {"interval": str(seconds)}
+
+
+def _followed(entry: GoeConfigEntry, host: str, password: str | None) -> bool:
+    """Whether the entry follows this charger live with this password right now."""
+    return (entry.state is ConfigEntryState.LOADED and entry.runtime_data.charger.live
+            and (entry.data[CONF_HOST], entry.data.get(CONF_PASSWORD)) == (host, password))
+
+
 def choice(options: Sequence[str] | Sequence[dict[str, str]], names: str | None = None) -> Any:
     """A list to choose one of `options` from, named in the user's language under `names`."""
     config: dict[str, Any] = {"options": options}
@@ -150,12 +196,18 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 # The same charger at a new address: move the entry there.
                 self._moved_to(found)
-                return self.async_create_entry(title=found.title, data={CONF_HOST: found.host})
-            errors["base"] = found
+                password: str | None = user_input.get(CONF_PASSWORD) or None
+                errors = await _not_followed(self.hass, found.host, password)
+                if not errors:
+                    return self.async_create_entry(
+                        title=found.title, data=_entry_data(found.host, password))
+            else:
+                errors["base"] = found
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(SCHEMA, user_input),
             errors=errors,
+            description_placeholders=_asked_every(),
         )
 
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
@@ -183,39 +235,86 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_discovery_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask before adding a discovered charger."""
+        """Ask before adding a discovered charger, and for its password."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                title=self._discovered.title, data={CONF_HOST: self._discovered.host})
-        self._set_confirm_only()
+            password: str | None = user_input.get(CONF_PASSWORD) or None
+            errors = await _not_followed(self.hass, self._discovered.host, password)
+            if not errors:
+                return self.async_create_entry(
+                    title=self._discovered.title,
+                    data=_entry_data(self._discovered.host, password))
         return self.async_show_form(
             step_id="discovery_confirm",
-            description_placeholders={"name": self._discovered.title, "host": self._discovered.host},
+            data_schema=self.add_suggested_values_to_schema(PASSWORD_SCHEMA, user_input),
+            errors=errors,
+            description_placeholders={
+                "name": self._discovered.title, "host": self._discovered.host} | _asked_every(),
         )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the charger's address; it must be the same charger."""
-        entry = self._get_reconfigure_entry()
+        """Change the charger's address or its password; it must be the same charger.
+
+        An emptied password is taken away: the charger is then read, not followed.
+        """
+        entry: GoeConfigEntry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
             found = await _identify(self.hass, str(user_input[CONF_HOST]).strip())
             if isinstance(found, FoundCharger):
                 await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 self._abort_if_unique_id_mismatch(reason="other_charger")
-                if entry.update_listeners:
-                    # A charger that is set up reloads itself when its entry changes.
-                    return self.async_update_and_abort(entry, data_updates={CONF_HOST: found.host})
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_HOST: found.host})
-            errors["base"] = found
+                password: str | None = user_input.get(CONF_PASSWORD) or None
+                # A charger that is followed with it already has proven it, and a second
+                # connection is reported to trouble a charger.
+                if not _followed(entry, found.host, password):
+                    errors = await _not_followed(self.hass, found.host, password)
+                if not errors:
+                    return self._saved(entry, _entry_data(found.host, password))
+            else:
+                errors["base"] = found
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
                 SCHEMA, user_input if user_input is not None else entry.data),
             errors=errors,
+            description_placeholders=_asked_every(entry),
         )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        """The charger did not take the password it is followed with."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the password again; without one the charger is read, not followed."""
+        entry: GoeConfigEntry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host: str = entry.data[CONF_HOST]
+            password: str | None = user_input.get(CONF_PASSWORD) or None
+            errors = await _not_followed(self.hass, host, password)
+            if not errors:
+                return self._saved(entry, _entry_data(host, password))
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=self.add_suggested_values_to_schema(PASSWORD_SCHEMA, user_input),
+            errors=errors,
+            description_placeholders=_asked_every(entry),
+        )
+
+    def _saved(self, entry: GoeConfigEntry, data: dict[str, str]) -> ConfigFlowResult:
+        """Keep `data` as what the entry knows of its charger, and end the flow."""
+        if not entry.update_listeners:
+            return self.async_update_reload_and_abort(entry, data=data)
+        if self.source == SOURCE_REAUTH and data == dict(entry.data):
+            # A charger that is set up reloads itself when its entry changes. A password that is
+            # taken after all changes nothing, and the charger is still to be followed with it.
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_update_and_abort(entry, data=data)
 
     def _moved_to(self, found: FoundCharger) -> None:
         """Abort when this charger is set up already, with its entry moved to where it is now."""

@@ -21,3 +21,14 @@ FIRMWARES_KEPT: Final = 10
 
 CONF_INSTALLER: Final = "installer"
 """Whether what is for the electrician only can be set."""
+
+LIVE: Final = "live"
+"""The charger is followed: it sends each change by itself."""
+POLLING: Final = "polling"
+"""The charger is read at the interval."""
+
+LIVE_RETRY_FIRST: Final = 10
+"""Seconds until a live connection that could not be made is tried again; twice as long after
+each try, as the charger is read meanwhile and needs no hurry."""
+LIVE_RETRY_LONGEST: Final = 300
+"""Seconds between two tries at most."""

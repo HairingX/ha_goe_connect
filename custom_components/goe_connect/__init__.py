@@ -1,4 +1,4 @@
-"""The go-e Connect integration: go-e EV chargers over their local HTTP API."""
+"""The go-e Connect integration: go-e EV chargers over their local HTTP API and websocket."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
 from .select import CAR, SELECT_DESCRIPTIONS
-from .sensor import SENSORS
+from .sensor import CONNECTION, SENSORS
 from .services import async_setup_services
 from .switch import SWITCH_DESCRIPTIONS
 from .text import TEXT_DESCRIPTIONS
@@ -33,7 +33,7 @@ DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
     Platform.BUTTON: BUTTON_DESCRIPTIONS,
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
     Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
-    Platform.SENSOR: SENSORS,
+    Platform.SENSOR: (*SENSORS, CONNECTION),
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,
     Platform.TIME: TIME_DESCRIPTIONS,
@@ -54,8 +54,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
-    """Read the charger once, and add its entities."""
+    """Follow the charger when its password is known, read it once, and add its entities."""
     coordinator = GoeCoordinator(hass, entry)
+    await coordinator.async_follow()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _remove_unknown_entities(hass, entry)
@@ -82,7 +83,7 @@ def _remove_unknown_entities(hass: HomeAssistant, entry: GoeConfigEntry) -> None
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
-    """Take the entities away; the readings stop with the entry."""
+    """Take the entities away; the readings and the live connection stop with the entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

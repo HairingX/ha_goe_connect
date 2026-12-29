@@ -17,7 +17,7 @@ from custom_components.goe_connect.diagnostics import async_get_config_entry_dia
 from custom_components.goe_connect.history import Events, async_remove_history
 from custom_components.goe_connect.mapping import async_add_note
 
-from .conftest import SERIAL, Later
+from .conftest import PASSWORD, SERIAL, Later, until
 
 
 async def _file(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
@@ -41,6 +41,50 @@ async def test_it_holds_every_value_and_how_it_is_understood(
         "slots": ["2026-12-29T02:00:00+00:00"],
         "slot_length": 3600.0, "made_at": "2026-12-28T19:12:24+00:00"}
     assert found["mapping"] == []
+
+
+async def test_it_tells_how_a_charger_that_is_asked_is_followed(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    assert (await _file(hass, loaded))["connection"] == {"kind": "polling", "password_given": False}
+
+
+async def test_it_tells_what_the_live_connection_does_and_never_the_password(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    live = followed.runtime_data.live
+    await charger.push({"zzz": 1})
+    await charger.send(json.dumps({"type": "deltaStatus", "status": {"only_sent": 1}}))
+    await charger.send("no json")
+    await until(lambda: live.not_understood == 1)
+    charger.values["only_answered"] = 1
+    found = await _file(hass, followed)
+    assert found["entry"]["data"] == {"host": "**REDACTED**", "password": "**REDACTED**"}
+    assert PASSWORD not in json.dumps(found)
+    told = found["connection"]
+    assert told.pop("longest_silence") >= 0
+    assert told == {
+        "kind": "live", "password_given": True, "password_refused": False,
+        "frames_not_understood": 1,
+        "writes_answered": 0, "writes_answered_around": 0, "writes_unanswered": 0,
+        "full_status": sorted(set(charger.values) - {"zzz", "only_answered"}),
+        "only_over_http": ["only_answered"],
+        "only_live": ["only_sent"],
+        "live_but_not_in_the_full_status": ["only_sent", "zzz"],
+    }
+
+
+async def test_it_compares_nothing_while_the_live_connection_is_down(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    charger.takes_connections = False
+    await charger.drop()
+    await until(lambda: not followed.runtime_data.live.ready)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    told = (await _file(hass, followed))["connection"]
+    assert (told["kind"], told["password_given"]) == ("polling", True)
+    assert "only_over_http" not in told
+    assert followed.runtime_data.events.all()[-1]["what"] == "live connection"
 
 
 async def test_nothing_private_is_in_it(

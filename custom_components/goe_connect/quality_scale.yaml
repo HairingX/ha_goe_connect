@@ -3,7 +3,7 @@ rules:
   action-setup: done
   appropriate-polling:
     status: done
-    comment: The charger is read every 10 seconds, 5 to 300 as an option. Only the values that are used are asked for, as go-e advises, and those that seldom change every half minute.
+    comment: With its password the charger sends its changes, and is not read at all. Without it, and while that connection is down, it is read every 10 seconds, 5 to 300 as an option. Only the values that are used are asked for, as go-e advises, and those that seldom change every half minute.
   brands:
     status: done
     comment: Shipped in brand/, which Home Assistant serves for custom integrations.
@@ -40,9 +40,7 @@ rules:
     status: done
     comment: The update coordinator logs once when the charger stops answering and once when it answers again.
   parallel-updates: done
-  reauthentication-flow:
-    status: exempt
-    comment: The charger's local HTTP API has no credentials.
+  reauthentication-flow: done
   test-coverage: done
 
   # Gold

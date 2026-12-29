@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import timedelta
 
 import pytest
-from freezegun.api import FrozenDateTimeFactory
+from freezegun.api import FrozenDateTimeFactory, real_monotonic
 from goe_connect.testing import SimulatedCharger
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, State
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
@@ -17,6 +18,8 @@ from custom_components.goe_connect.const import DEFAULT_UPDATE_INTERVAL, DOMAIN
 SERIAL = "123456"
 """The simulated charger's serial number, which is the entry's unique id."""
 TITLE = "Charger"
+PASSWORD = "the charger's own"
+CONNECTION = "sensor.charger_connection"
 
 type Later = Callable[..., Awaitable[None]]
 
@@ -26,6 +29,16 @@ def state(hass: HomeAssistant, entity_id: str) -> State:
     found = hass.states.get(entity_id)
     assert found is not None, entity_id
     return found
+
+
+async def until(done: Callable[[], bool]) -> None:
+    """Wait for what the charger and the library do between them, which Home Assistant does not
+    wait for."""
+    # Not by the loop's clock, which stands still in a test that sets the time.
+    ends = real_monotonic() + 5
+    while not done():
+        assert real_monotonic() < ends, "waited 5 seconds for it"
+        await asyncio.sleep(0)
 
 
 @pytest.fixture(autouse=True)
@@ -84,6 +97,24 @@ async def loaded(hass: HomeAssistant, config_entry: MockConfigEntry) -> MockConf
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     return config_entry
+
+
+@pytest.fixture
+def followed_entry(charger: SimulatedCharger) -> MockConfigEntry:
+    """A config entry with the password of the charger, which now asks for it."""
+    charger.password = PASSWORD
+    return MockConfigEntry(
+        domain=DOMAIN, title=TITLE, unique_id=SERIAL,
+        data={CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD})
+
+
+@pytest.fixture
+async def followed(hass: HomeAssistant, followed_entry: MockConfigEntry) -> MockConfigEntry:
+    """The config entry with the charger's password, set up: the charger is followed live."""
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await hass.async_block_till_done()
+    return followed_entry
 
 
 @pytest.fixture

@@ -100,6 +100,12 @@
       "restarts": {
         "default": "mdi:restart"
       },
+      "connection": {
+        "default": "mdi:broadcast",
+        "state": {
+          "polling": "mdi:timer-sync-outline"
+        }
+      },
       "temperature_current_limit": {
         "default": "mdi:thermometer-alert"
       },

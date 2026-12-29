@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from ipaddress import ip_address
 from typing import Any, cast
@@ -9,7 +10,7 @@ from typing import Any, cast
 import pytest
 from goe_connect.testing import SimulatedCharger
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_USER, SOURCE_ZEROCONF
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.data_entry_flow import FlowResultType
@@ -21,7 +22,7 @@ from custom_components.goe_connect.const import CONF_UPDATE_INTERVAL, DOMAIN
 from custom_components.goe_connect.coordinator import GoeCoordinator
 from custom_components.goe_connect.mapping import NOTES_KEPT, async_add_note, async_load_mapping
 
-from .conftest import SERIAL, TITLE, state
+from .conftest import CONNECTION, PASSWORD, SERIAL, TITLE, state
 
 type Step = dict[str, Any]
 """What a flow shows; which keys it has depends on the kind of step."""
@@ -136,6 +137,180 @@ async def _discover(hass: HomeAssistant, info: ZeroconfServiceInfo) -> Step:
         DOMAIN, context={"source": SOURCE_ZEROCONF}, data=info))
 
 
+# ----------------------------------------------------------------------------------- password
+
+
+def _asking(hass: HomeAssistant) -> Step:
+    """The form in which Home Assistant asks for the password again."""
+    [flow] = cast(list[Step], hass.config_entries.flow.async_progress_by_handler(DOMAIN))
+    assert flow["step_id"] == "reauth_confirm"
+    return flow
+
+
+async def _set_up(hass: HomeAssistant, charger: SimulatedCharger, password: str) -> MockConfigEntry:
+    """An entry with `password` for the charger, set up."""
+    entry = MockConfigEntry(domain=DOMAIN, title=TITLE, unique_id=SERIAL,
+                            data={CONF_HOST: charger.host, CONF_PASSWORD: password})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_a_charger_is_added_with_its_password_and_followed(
+    hass: HomeAssistant, charger: SimulatedCharger, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    charger.password = PASSWORD
+    shown = cast(Step, await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}))
+    assert shown["description_placeholders"] == {"interval": "10"}
+    result = await _send(hass.config_entries.flow, shown,
+                         {CONF_HOST: charger.host, CONF_PASSWORD: "a guess"})
+    assert (result["type"], result["errors"]) == (
+        FlowResultType.FORM, {CONF_PASSWORD: "wrong_password"})
+    result = await _send(hass.config_entries.flow, shown,
+                         {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD}
+    await hass.async_block_till_done()
+    assert state(hass, CONNECTION).state == "live"
+    assert PASSWORD not in caplog.text
+    assert "a guess" not in caplog.text
+
+
+async def test_a_charger_that_takes_no_live_connection_is_added_without_the_password(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    charger.takes_connections = False
+    shown = cast(Step, await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}))
+    result = await _send(hass.config_entries.flow, shown,
+                         {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD})
+    assert (result["type"], result["errors"]) == (
+        FlowResultType.FORM, {"base": "live_cannot_connect"})
+    result = await _send(hass.config_entries.flow, shown, {CONF_HOST: charger.host})
+    assert result["data"] == {CONF_HOST: charger.host}
+    await hass.async_block_till_done()
+    assert state(hass, CONNECTION).state == "polling"
+
+
+async def test_a_discovered_charger_is_added_with_its_password(
+    hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    charger.password = PASSWORD
+    shown = await _discover(hass, _announced(monkeypatch, charger))
+    result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: "a guess"})
+    assert (result["step_id"], result["errors"]) == (
+        "discovery_confirm", {CONF_PASSWORD: "wrong_password"})
+    result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: PASSWORD})
+    assert result["data"] == {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD}
+    await hass.async_block_till_done()
+    assert state(hass, CONNECTION).state == "live"
+
+
+async def test_the_password_is_added_changed_and_taken_away(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    charger.password = PASSWORD
+    shown = cast(Step, await loaded.start_reconfigure_flow(hass))
+    assert shown["description_placeholders"] == {"interval": "10"}
+    result = await _send(hass.config_entries.flow, shown,
+                         {CONF_HOST: charger.host, CONF_PASSWORD: "a guess"})
+    assert result["errors"] == {CONF_PASSWORD: "wrong_password"}
+    result = await _send(hass.config_entries.flow, shown,
+                         {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert loaded.data == {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD}
+    assert state(hass, CONNECTION).state == "live"
+
+    shown = cast(Step, await loaded.start_reconfigure_flow(hass))
+    result = await _send(hass.config_entries.flow, shown, {CONF_HOST: charger.host})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert loaded.data == {CONF_HOST: charger.host}
+    assert state(hass, CONNECTION).state == "polling"
+
+
+async def test_a_password_the_charger_is_followed_with_is_not_tried_again(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    """A second connection is reported to trouble a charger."""
+    shown = cast(Step, await followed.start_reconfigure_flow(hass))
+    result = await _send(hass.config_entries.flow, shown,
+                         {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert charger.connections == 1
+    assert state(hass, CONNECTION).state == "live"
+
+
+async def test_a_password_that_is_no_longer_taken_is_asked_for_and_given(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    charger.password = PASSWORD
+    entry = await _set_up(hass, charger, "the one before")
+    assert state(hass, CONNECTION).state == "polling"
+    shown = _asking(hass)
+    result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: "a guess"})
+    assert (result["step_id"], result["errors"]) == (
+        "reauth_confirm", {CONF_PASSWORD: "wrong_password"})
+    assert result["description_placeholders"]["interval"] == "10"
+    result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: PASSWORD})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "reauth_successful")
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD}
+    assert state(hass, CONNECTION).state == "live"
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
+
+
+async def test_a_charger_can_go_on_without_the_password_it_no_longer_takes(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    charger.password = PASSWORD
+    entry = await _set_up(hass, charger, "the one before")
+    result = await _send(hass.config_entries.flow, _asking(hass), {})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "reauth_successful")
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_HOST: charger.host}
+    assert state(hass, CONNECTION).state == "polling"
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
+
+
+async def test_the_same_password_that_is_taken_again_is_followed_with(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    """Nothing of the entry changes, so nothing would start it again by itself."""
+    charger.password = "another"
+    entry = await _set_up(hass, charger, PASSWORD)
+    charger.password = PASSWORD
+    result = await _send(hass.config_entries.flow, _asking(hass), {CONF_PASSWORD: PASSWORD})
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD}
+    assert state(hass, CONNECTION).state == "live"
+
+
+async def test_the_password_of_a_charger_that_is_not_set_up_is_given(
+    hass: HomeAssistant, charger: SimulatedCharger
+) -> None:
+    charger.password = PASSWORD
+    entry = MockConfigEntry(domain=DOMAIN, title=TITLE, unique_id=SERIAL,
+                            data={CONF_HOST: charger.host, CONF_PASSWORD: "the one before"})
+    entry.add_to_hass(hass)
+    shown = cast(Step, await entry.start_reauth_flow(hass))
+    charger.takes_connections = False
+    result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: PASSWORD})
+    assert result["errors"] == {"base": "live_cannot_connect"}
+    charger.takes_connections = True
+    result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: PASSWORD})
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_HOST: charger.host, CONF_PASSWORD: PASSWORD}
+    assert state(hass, CONNECTION).state == "live"
+
+
 async def test_a_discovered_charger_is_added_when_its_owner_agrees(
     hass: HomeAssistant, charger: SimulatedCharger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -152,7 +327,8 @@ async def test_a_charger_the_network_gave_an_address_is_offered(
     info = DhcpServiceInfo(ip=charger.host, hostname="go-echarger_123456", macaddress="00005e005301")
     shown = cast(Step, await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_DHCP}, data=info))
-    assert shown["description_placeholders"] == {"name": TITLE, "host": charger.host}
+    assert shown["description_placeholders"] == {
+        "name": TITLE, "host": charger.host, "interval": "10"}
 
 
 async def test_a_discovered_charger_that_moved_has_its_entry_moved(
