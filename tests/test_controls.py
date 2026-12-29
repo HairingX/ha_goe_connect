@@ -163,7 +163,7 @@ async def test_the_car_is_chosen_with_what_it_needs(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
     car = "select.charger_car"
-    assert state(hass, car).state == "skoda_enyaq"
+    assert state(hass, car).state == "standard"
     await _call(hass, "select.select_option", car, option="renault_zoe")
     assert dict(charger.was_set) == {
         "ct": "renaultZoe", "mca": 10, "acp": True, "su": True, "mcpd": 0}
