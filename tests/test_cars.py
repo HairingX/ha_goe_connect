@@ -18,7 +18,7 @@ from custom_components.goe_connect.const import DOMAIN
 from custom_components.goe_connect.coordinator import GoeCoordinator
 from custom_components.goe_connect.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import SERIAL, state
+from .conftest import SERIAL, Later, state
 
 CAR = "select.charger_car"
 MINE = {"name": "Enyaq 2027", "lowest_current": 8, "can_pause": True, "pause": 60, "woken": True,
@@ -57,8 +57,42 @@ async def test_a_car_of_ones_own_is_a_choice_and_is_set_with_what_it_needs(
     await hass.services.async_call(
         "select", "select_option", {"entity_id": CAR, "option": "Enyaq 2027"}, blocking=True)
     assert dict(charger.was_set) == {
-        "ct": "Enyaq 2027", "mca": 8, "acp": True, "su": True, "mcpd": 60_000}
+        "ct": "default", "mca": 8, "acp": True, "su": True, "mcpd": 60_000}
     assert state(hass, CAR).state == "Enyaq 2027"
+
+
+async def test_a_car_of_ones_own_is_told_from_the_chargers_values(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    """Its name is never given to the charger: go-e's app stops working with one it does not know."""
+    await _answer(hass, await _form(hass, loaded), MINE)
+    await _answer(hass, await _form(hass, loaded), MINE | {"name": "Same values"})
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": CAR, "option": "Same values"}, blocking=True)
+    assert state(hass, CAR).state == "Same values"
+    # Home Assistant starts again: the first of those that fit is shown.
+    await hass.config_entries.async_reload(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert state(hass, CAR).state == "Enyaq 2027"
+    # Someone changes a value in go-e's app, where it is the standard car.
+    charger.values["mcpd"] = 0
+    await later()
+    assert state(hass, CAR).state == "standard"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": CAR, "option": "skoda_enyaq"}, blocking=True)
+    assert charger.values["ct"] == "SkodaEnyaq"
+    assert state(hass, CAR).state == "skoda_enyaq"
+
+
+async def test_a_car_of_ones_own_with_the_standard_values_is_shown_while_it_is_chosen(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    plain = MINE | {"name": "Plain", "lowest_current": 6, "pause": 0, "woken": False}
+    await _answer(hass, await _form(hass, loaded), plain)
+    assert state(hass, CAR).state == "standard"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": CAR, "option": "Plain"}, blocking=True)
+    assert state(hass, CAR).state == "Plain"
 
 
 async def test_a_car_is_changed_and_taken_away(
@@ -73,10 +107,16 @@ async def test_a_car_is_changed_and_taken_away(
     assert (subentry.title, subentry.unique_id, subentry.data["pause"]) == (
         "Enyaq 85x", "enyaq 85x", 120)
     assert state(hass, CAR).attributes["options"][-1] == "Enyaq 85x"
-    charger.values["ct"] = "Enyaq 85x"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": CAR, "option": "Enyaq 85x"}, blocking=True)
+    assert state(hass, CAR).state == "Enyaq 85x"
     hass.config_entries.async_remove_subentry(loaded, subentry.subentry_id)
     await hass.async_block_till_done()
     assert "Enyaq 85x" not in state(hass, CAR).attributes["options"]
+    assert state(hass, CAR).state == "standard"
+    charger.values["ct"] = "a name from elsewhere"
+    await hass.config_entries.async_reload(loaded.entry_id)
+    await hass.async_block_till_done()
     assert state(hass, CAR).state == "unknown"
 
 

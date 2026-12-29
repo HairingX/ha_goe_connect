@@ -117,8 +117,12 @@ A changed Modbus port counts when Modbus is switched off and on again.
 
 Is your car not in the list of *Car*, or does it behave otherwise than the list says, as a new version of a
 model can? On the integration's page, choose **Add a car**, and give it a name and what it needs. It then
-is a choice in *Car*, and the charger is given that name. You can change and delete it there too. The name
-is left out of the diagnostics.
+is a choice in *Car*. You can change and delete it there too.
+
+Only Home Assistant knows the name. To the charger and go-e's app it is the standard car with your values:
+go-e's app stops working on a charger whose car has a name the app does not know. Home Assistant tells
+which of your cars it is from the values the charger has, so it shows *Standard* again when one of them
+is changed elsewhere.
 
 The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
 current*, so a version that only charges faster needs no car of its own.

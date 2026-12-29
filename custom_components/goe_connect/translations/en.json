@@ -1514,7 +1514,7 @@
             "one_phase": "Charges on one phase only"
           },
           "data_description": {
-            "name": "The charger is given this name.",
+            "name": "Only Home Assistant knows the name. To the charger and go-e's app it is the standard car with these values.",
             "lowest_current": "The charger never offers the car less. 6 is right for most cars.",
             "can_pause": "Switch it off for a car that does not charge again after the charger has held it back.",
             "pause": "Some cars need a pause to last, such as 120 seconds. 0 for no shortest pause.",
@@ -1533,7 +1533,7 @@
             "one_phase": "Charges on one phase only"
           },
           "data_description": {
-            "name": "The charger is given this name.",
+            "name": "Only Home Assistant knows the name. To the charger and go-e's app it is the standard car with these values.",
             "lowest_current": "The charger never offers the car less. 6 is right for most cars.",
             "can_pause": "Switch it off for a car that does not charge again after the charger has held it back.",
             "pause": "Some cars need a pause to last, such as 120 seconds. 0 for no shortest pause.",
