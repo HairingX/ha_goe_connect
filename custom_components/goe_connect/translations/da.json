@@ -893,13 +893,13 @@
         "name": "Lokalt API (Home Assistants forbindelse)"
       },
       "local_api_over_wifi": {
-        "name": "Lokalt API over Wi-Fi"
+        "name": "Lokalt API over Wi-Fi (Home Assistants forbindelse)"
       },
       "local_api_login": {
-        "name": "Login på det lokale API"
+        "name": "Login på det lokale API (lukker Home Assistant ude)"
       },
       "wifi_enabled": {
-        "name": "Wi-Fi"
+        "name": "Wi-Fi (Home Assistants forbindelse)"
       },
       "cloud_api": {
         "name": "API i skyen"
@@ -1514,7 +1514,7 @@
             "one_phase": "Lader kun på én fase"
           },
           "data_description": {
-            "name": "Laderen får dette navn, så go-e-appen også viser det.",
+            "name": "Laderen får dette navn.",
             "lowest_current": "Laderen tilbyder aldrig bilen mindre. 6 passer til de fleste biler.",
             "can_pause": "Slå det fra for en bil, der ikke lader igen, når laderen har holdt den tilbage.",
             "pause": "Nogle biler kræver, at en pause varer et stykke tid, for eksempel 120 sekunder. 0 for ingen korteste pause.",
@@ -1533,7 +1533,7 @@
             "one_phase": "Lader kun på én fase"
           },
           "data_description": {
-            "name": "Laderen får dette navn, så go-e-appen også viser det.",
+            "name": "Laderen får dette navn.",
             "lowest_current": "Laderen tilbyder aldrig bilen mindre. 6 passer til de fleste biler.",
             "can_pause": "Slå det fra for en bil, der ikke lader igen, når laderen har holdt den tilbage.",
             "pause": "Nogle biler kræver, at en pause varer et stykke tid, for eksempel 120 sekunder. 0 for ingen korteste pause.",

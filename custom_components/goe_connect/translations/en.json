@@ -893,13 +893,13 @@
         "name": "Local API (Home Assistant's connection)"
       },
       "local_api_over_wifi": {
-        "name": "Local API over Wi-Fi"
+        "name": "Local API over Wi-Fi (Home Assistant's connection)"
       },
       "local_api_login": {
-        "name": "Login on the local API"
+        "name": "Login on the local API (locks Home Assistant out)"
       },
       "wifi_enabled": {
-        "name": "Wi-Fi"
+        "name": "Wi-Fi (Home Assistant's connection)"
       },
       "cloud_api": {
         "name": "Cloud API"
@@ -1514,7 +1514,7 @@
             "one_phase": "Charges on one phase only"
           },
           "data_description": {
-            "name": "The charger is given this name, so go-e's app shows it too.",
+            "name": "The charger is given this name.",
             "lowest_current": "The charger never offers the car less. 6 is right for most cars.",
             "can_pause": "Switch it off for a car that does not charge again after the charger has held it back.",
             "pause": "Some cars need a pause to last, such as 120 seconds. 0 for no shortest pause.",
@@ -1533,7 +1533,7 @@
             "one_phase": "Charges on one phase only"
           },
           "data_description": {
-            "name": "The charger is given this name, so go-e's app shows it too.",
+            "name": "The charger is given this name.",
             "lowest_current": "The charger never offers the car less. 6 is right for most cars.",
             "can_pause": "Switch it off for a car that does not charge again after the charger has held it back.",
             "pause": "Some cars need a pause to last, such as 120 seconds. 0 for no shortest pause.",

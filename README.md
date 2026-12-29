@@ -62,7 +62,7 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 | Entity | What it sets |
 |---|---|
 | Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
-| Car | The car that charges, from the list of go-e's app. It sets what that car needs with it: the lowest current, whether and how long it is paused, and whether it has to be woken. The phases are changed only for a car that has one phase. *Unknown* is a car that is not in the list |
+| Car | The car that charges, from the list of go-e's app. It sets what that car needs with it: the lowest current, whether and how long it is paused, and whether it has to be woken. The phases are set to one for a car that has one phase, and left for the charger to choose after such a car; otherwise they are not touched. *Unknown* is a car that is not in the list |
 | Ready by | The time of day the car must be ready, in Daily Trip |
 | Energy to charge | How much to charge by then, in Daily Trip |
 | Energy limit | Stop after this much, in every mode. 0 is no limit |
@@ -117,7 +117,8 @@ A changed Modbus port counts when Modbus is switched off and on again.
 
 Is your car not in the list of *Car*, or does it behave otherwise than the list says, as a new version of a
 model can? On the integration's page, choose **Add a car**, and give it a name and what it needs. It then
-is a choice in *Car*, and go-e's app is given the same name. You can change and delete it there too.
+is a choice in *Car*, and the charger is given that name. You can change and delete it there too. The name
+is left out of the diagnostics.
 
 The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
 current*, so a version that only charges faster needs no car of its own.
@@ -141,7 +142,8 @@ Under **Configure > Wi-Fi networks** you give the charger a network or let it fo
 Assistant. Keep the network the charger uses until a new one works.
 
 *Local API* is Home Assistant's own connection. Switch it off, and it can only be switched on again in
-go-e's app.
+go-e's app. Some chargers also have *Local API over Wi-Fi*, *Wi-Fi* and *Login on the local API*: the first
+two cut the connection when switched off, and the login when switched on.
 
 ### Servers and groups
 

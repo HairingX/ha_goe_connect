@@ -78,7 +78,7 @@ class GoeCar(GoeEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Choose the car `option`."""
         await self.coordinator.async_set_car(next(
-            each for each in (*CARS, *self._own) if each.name == option))
+            each for each in (*CARS, *self._own) if each.name == option), self._own)
 
 
 class GoeSelect(GoeEntity, SelectEntity):
