@@ -116,7 +116,8 @@ A changed Modbus port counts when Modbus is switched off and on again.
 ### A car that is not in the list
 
 Choose *Standard* in *Car*, and set what your car needs one by one: *Lowest charging current*, *Pausing
-allowed*, *Shortest pause*, *Simulate unplugging* and *Phases*. That is all the list holds for a car: how
+allowed*, *Shortest pause*, *Simulate unplugging* and *Phases*. All but *Phases* are disabled until you
+enable them (see *Disabled until you enable them*). That is all the list holds for a car: how
 it is paused and woken. How fast it charges is up to the car and *Charging current*.
 
 Another name than those of the list is never given to the charger, as go-e's app stops working on a

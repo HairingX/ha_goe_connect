@@ -178,6 +178,17 @@ async def test_the_car_is_chosen_with_what_it_needs(
     assert (charger.values["ct"], state(hass, car).state) == ("SkodaEnyaq", "skoda_enyaq")
 
 
+async def test_a_charger_that_does_not_know_cars_has_no_car_to_choose(
+    hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    del charger.values["ct"]
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("select.charger_car") is None
+    assert hass.states.get("select.charger_charging_mode") is not None
+
+
 async def test_the_phases_are_set_free_again_after_a_car_that_has_one(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
