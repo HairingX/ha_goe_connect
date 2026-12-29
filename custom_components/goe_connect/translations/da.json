@@ -49,7 +49,10 @@
         "menu_options": {
           "settings": "Indstillinger",
           "map": "Kortlæg laderen",
-          "connection": "Servere og grupper"
+          "connection": "Servere og grupper",
+          "installer": "Forbruger eller installatør",
+          "network": "Wi-Fi-netværk",
+          "card": "Et korts nummer"
         }
       },
       "settings": {
@@ -125,6 +128,7 @@
           "ocpp_server": "OCPP-server",
           "ocpp_card": "OCPP-kortnummer",
           "load_balancing_group": "Gruppe til lastfordeling",
+          "hotspot_password": "Hotspottets adgangskode",
           "clear": "Tøm disse"
         },
         "data_description": {
@@ -135,10 +139,47 @@
           "load_balancing_group": "Den samme for alle ladere, der deler strømmen.",
           "clear": "Så har laderen ingen. For emnerne bruger den sine egne."
         }
+      },
+      "installer": {
+        "title": "Forbruger eller installatør",
+        "description": "Som installatør kan du også indstille jordkontrollen og elnettets grænser. **Jordkontrollen beskytter mod elektrisk stød, og en forkert indstilling kan koste liv.** Grænserne er bestemt af reglerne for dit elnet. Som forbruger kan du se dem, og knapperne til dem bliver fjernet.",
+        "data": {
+          "who": "Jeg er",
+          "confirm": "Jeg er uddannet elektriker og tager ansvaret"
+        },
+        "data_description": {
+          "confirm": "Kun nødvendig for en installatør."
+        }
+      },
+      "network": {
+        "title": "Wi-Fi-netværk",
+        "description": "Laderen prøver de netværk, den har her. Behold det, den bruger, indtil et nyt virker: Uden netværk kan den kun nås ved selve laderen gennem dens hotspot. Adgangskoden sendes til laderen og gemmes ikke i Home Assistant.",
+        "data": {
+          "place": "Plads",
+          "name": "Netværkets navn",
+          "password": "Adgangskode"
+        },
+        "data_description": {
+          "name": "Lad det være tomt for at glemme netværket på den plads."
+        }
+      },
+      "card": {
+        "title": "Et korts nummer",
+        "description": "Til et kort, du ikke har ved hånden. Et kort, du har, læres med sin knap: Hold det op til laderen, og tryk så på *Lær det sidst læste kort*. Nummeret gemmes ikke i Home Assistant.",
+        "data": {
+          "place": "Kort",
+          "card_number": "Nummer"
+        },
+        "data_description": {
+          "card_number": "Med tal og bogstaverne A til F, for eksempel 04A1B2C3."
+        }
       }
     },
     "error": {
       "cannot_connect": "Laderen svarede ikke. Prøv igen.",
+      "not_confirmed": "Bekræft, at du er elektriker.",
+      "out_of_range": "Den plads findes ikke.",
+      "not_there": "Laderen har ikke det kort.",
       "nothing_to_set": "Udfyld mindst ét felt.",
       "wrong_form": "Det har ikke den rigtige form.",
       "too_long": "Det er længere, end laderen har plads til.",
@@ -149,6 +190,8 @@
     "abort": {
       "cannot_connect": "Laderen svarede ikke. Prøv igen senere.",
       "mapping_saved": "Tak. Det, du har fundet, ligger i laderens diagnosefil. Hent den under de tre prikker på integrationens side, og vedhæft den til en mapping report på GitHub.",
+      "network_set": "Laderen har netværket nu.",
+      "card_set": "Laderen har nummeret nu.",
       "connection_set": "Laderen har fået det."
     }
   },
@@ -572,6 +615,36 @@
       }
     },
     "number": {
+      "reconnection_highest_frequency": {
+        "name": "Genindkobling: højeste frekvens"
+      },
+      "reconnection_lowest_frequency": {
+        "name": "Genindkobling: laveste frekvens"
+      },
+      "under_frequency_start": {
+        "name": "Underfrekvens: start"
+      },
+      "under_frequency_stop": {
+        "name": "Underfrekvens: stop"
+      },
+      "reconnection_highest_voltage": {
+        "name": "Genindkobling: højeste spænding"
+      },
+      "reconnection_lowest_voltage": {
+        "name": "Genindkobling: laveste spænding"
+      },
+      "under_voltage_threshold": {
+        "name": "Underspænding: grænse"
+      },
+      "reconnection_time": {
+        "name": "Genindkobling: ventetid"
+      },
+      "under_voltage_time": {
+        "name": "Underspænding: tid"
+      },
+      "slow_start_rate": {
+        "name": "Blød start: hastighed"
+      },
       "energy_to_charge": {
         "name": "Energi, der skal lades"
       },
@@ -709,6 +782,42 @@
       }
     },
     "switch": {
+      "ground_check": {
+        "name": "Jordkontrol"
+      },
+      "under_frequency_control": {
+        "name": "Underfrekvensstyring"
+      },
+      "under_voltage_control": {
+        "name": "Underspændingsstyring"
+      },
+      "slow_start": {
+        "name": "Blød start"
+      },
+      "grid_protected": {
+        "name": "Netindstillinger beskyttet"
+      },
+      "input_protected": {
+        "name": "Digital indgang beskyttet"
+      },
+      "local_api": {
+        "name": "Lokalt API (Home Assistants forbindelse)"
+      },
+      "local_api_over_wifi": {
+        "name": "Lokalt API over Wi-Fi"
+      },
+      "local_api_login": {
+        "name": "Login på det lokale API"
+      },
+      "wifi_enabled": {
+        "name": "Wi-Fi"
+      },
+      "cloud_api": {
+        "name": "API i skyen"
+      },
+      "controller_search": {
+        "name": "Søg efter go-e's controller"
+      },
       "flexible_prices": {
         "name": "Fleksible priser"
       },
@@ -930,6 +1039,13 @@
           "3_2_1": "L3, L2, L1"
         }
       },
+      "under_frequency_mode": {
+        "name": "Underfrekvens: metode",
+        "state": {
+          "nominal": "Nominel effekt",
+          "actual": "Aktuel effekt"
+        }
+      },
       "summer_time": {
         "name": "Sommertid",
         "state": {
@@ -1027,6 +1143,9 @@
       }
     },
     "text": {
+      "hotspot_name": {
+        "name": "Hotspottets navn"
+      },
       "name": {
         "name": "Laderens navn"
       },
@@ -1152,7 +1271,14 @@
         "mqtt_discovery_topic": "MQTT-emne, hvor laderen melder sig til Home Assistant",
         "ocpp_server": "OCPP-server",
         "ocpp_card": "OCPP-kortnummer",
-        "load_balancing_group": "Gruppe til lastfordeling"
+        "load_balancing_group": "Gruppe til lastfordeling",
+        "hotspot_password": "Hotspottets adgangskode"
+      }
+    },
+    "who": {
+      "options": {
+        "consumer": "Forbruger",
+        "installer": "Installatør (elektriker)"
       }
     },
     "weekdays": {

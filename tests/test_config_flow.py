@@ -11,6 +11,7 @@ from goe_connect.testing import SimulatedCharger
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_USER, SOURCE_ZEROCONF
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -252,6 +253,69 @@ async def test_an_empty_form_sets_nothing(
     again = await _answer(hass, form, {})
     assert again["errors"] == {"base": "nothing_to_set"}
     assert charger.was_set == []
+
+
+async def test_only_who_says_to_be_an_electrician_can_set_what_protects_lives(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    check, voltage = "switch.charger_ground_check", "number.charger_reconnection_highest_voltage"
+    assert hass.states.get(check) is None and hass.states.get(voltage) is None
+    form = await _options(hass, loaded, "installer")
+    again = await _answer(hass, form, {"who": "installer", "confirm": False})
+    assert again["errors"] == {"confirm": "not_confirmed"}
+    assert hass.states.get(check) is None
+    end = await _answer(hass, again, {"who": "installer", "confirm": True})
+    assert end["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert state(hass, check).state == "on" and state(hass, voltage).state == "250.7"
+    await hass.services.async_call("switch", "turn_off", {"entity_id": check}, blocking=True)
+    assert charger.was_set == [("nmo", True)]
+    assert state(hass, check).state == "off"
+
+    back = await _options(hass, loaded, "installer")
+    await _answer(hass, back, {"who": "consumer", "confirm": False})
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    assert registry.async_get(check) is None and registry.async_get(voltage) is None
+    # It can still be seen how it is set.
+    assert registry.async_get("binary_sensor.charger_ground_check_off") is not None
+
+
+async def test_one_choice_leaves_the_others(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    await _answer(hass, await _options(hass, loaded, "installer"),
+                  {"who": "installer", "confirm": True})
+    await hass.async_block_till_done()
+    await _answer(hass, await _options(hass, loaded, "settings"), {CONF_UPDATE_INTERVAL: 30})
+    await hass.async_block_till_done()
+    assert loaded.options == {CONF_UPDATE_INTERVAL: 30, "installer": True}
+
+
+async def test_a_network_is_given_and_forgotten(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    form = await _options(hass, loaded, "network")
+    assert "1: Example network" in str(form["data_schema"].schema["place"].config)
+    wrong = await _answer(hass, form, {"place": "2", "name": "n" * 300, "password": "hidden"})
+    assert wrong["errors"] == {"name": "too_long"}
+    end = await _answer(hass, wrong, {"place": "2", "name": "Garage", "password": "hidden"})
+    assert (end["type"], end["reason"]) == (FlowResultType.ABORT, "network_set")
+    await _answer(hass, await _options(hass, loaded, "network"), {"place": "2"})
+    assert charger.was_set == [("wifis", [{}, {"ssid": "Garage", "key": "hidden"}]), ("delw", 1)]
+    assert loaded.options == {}
+    await charger.stop()
+    lost = await _options(hass, loaded, "network")
+    assert (lost["type"], lost["reason"]) == (FlowResultType.ABORT, "cannot_connect")
+
+
+async def test_a_card_is_given_its_number(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    form = await _options(hass, loaded, "card")
+    wrong = await _answer(hass, form, {"place": "2", "card_number": "mine"})
+    assert wrong["errors"] == {"card_number": "wrong_form"}
+    end = await _answer(hass, wrong, {"place": "2", "card_number": "04A1B2C3"})
+    assert (end["type"], end["reason"]) == (FlowResultType.ABORT, "card_set")
+    assert charger.was_set == [("cards", [{}, {"rfid": "04A1B2C3"}])]
 
 
 async def test_what_is_both_written_and_emptied_is_not_guessed_at(

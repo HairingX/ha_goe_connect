@@ -218,7 +218,7 @@ async def test_every_value_the_charger_has_has_an_entity(
              er.async_entries_for_config_entry(er.async_get(hass), loaded.entry_id)}
     described = {each.name for each in (
         *NUMBERS, *SWITCHES, *CHOICES, *TIMES, *TEXTS, *ACTIONS, *DETAILS)
-        if each.exists(charger.values)}
+        if each.exists(charger.values) and not getattr(each, "installer", False)}
     assert described - found == set()
     # One for each firmware version and scheduler this charger does not have.
     assert "tamper_protection" not in found and "activation_timeout" not in found

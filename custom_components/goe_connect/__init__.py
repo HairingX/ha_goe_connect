@@ -16,6 +16,7 @@ from .binary_sensor import BINARY_SENSORS
 from .button import BUTTON_DESCRIPTIONS
 from .const import DOMAIN
 from .coordinator import GoeConfigEntry, GoeCoordinator
+from .entity import offered
 from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
@@ -63,11 +64,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
 
 
 def _remove_unknown_entities(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Remove the entities this version no longer has, which would stay as unavailable."""
+    """Remove the entities that are no longer had, which would stay as unavailable: what this version
+    does not know, and what only an electrician is offered."""
     registry = er.async_get(hass)
     for found in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = found.unique_id.removeprefix(f"{entry.runtime_data.serial}_")
-        if key not in {each.key for each in DESCRIBED[Platform(found.domain)]}:
+        kept = {each.key for each in DESCRIBED[Platform(found.domain)]
+                if (setting := getattr(each, "setting", None)) is None or offered(entry, setting)}
+        if key not in kept:
             registry.async_remove(found.entity_id)
 
 

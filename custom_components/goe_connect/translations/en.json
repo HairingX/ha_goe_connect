@@ -49,7 +49,10 @@
         "menu_options": {
           "settings": "Settings",
           "map": "Map the charger",
-          "connection": "Servers and groups"
+          "connection": "Servers and groups",
+          "installer": "Consumer or installer",
+          "network": "Wi-Fi networks",
+          "card": "Number of a card"
         }
       },
       "settings": {
@@ -125,6 +128,7 @@
           "ocpp_server": "OCPP server",
           "ocpp_card": "OCPP card number",
           "load_balancing_group": "Load balancing group",
+          "hotspot_password": "Hotspot password",
           "clear": "Empty these"
         },
         "data_description": {
@@ -135,10 +139,47 @@
           "load_balancing_group": "The same for all chargers that share the current.",
           "clear": "The charger then has none, or its own for the topics."
         }
+      },
+      "installer": {
+        "title": "Consumer or installer",
+        "description": "As an installer you can also set the ground check and the limits of the grid. **The ground check protects against electric shock, and a wrong setting can kill.** The limits are set by the rules of your grid. As a consumer you can see them, and the controls for them are removed.",
+        "data": {
+          "who": "I am",
+          "confirm": "I am a qualified electrician and take the responsibility"
+        },
+        "data_description": {
+          "confirm": "Only needed for an installer."
+        }
+      },
+      "network": {
+        "title": "Wi-Fi networks",
+        "description": "The charger tries the networks it has here. Keep the one it uses until a new one works: without a network it can only be reached at the charger itself, by its hotspot. The password is sent to the charger and not kept by Home Assistant.",
+        "data": {
+          "place": "Place",
+          "name": "Network name",
+          "password": "Password"
+        },
+        "data_description": {
+          "name": "Leave it empty to forget the network in that place."
+        }
+      },
+      "card": {
+        "title": "Number of a card",
+        "description": "For a card you do not have at hand. A card you have is learned with its button: hold it to the charger, then press *Learn the last read card*. The number is not kept by Home Assistant.",
+        "data": {
+          "place": "Card",
+          "card_number": "Number"
+        },
+        "data_description": {
+          "card_number": "With digits and the letters A to F, such as 04A1B2C3."
+        }
       }
     },
     "error": {
       "cannot_connect": "The charger did not answer. Try again.",
+      "not_confirmed": "Confirm that you are an electrician.",
+      "out_of_range": "There is no such place.",
+      "not_there": "The charger does not have that card.",
       "nothing_to_set": "Fill in at least one field.",
       "wrong_form": "It does not have the right form.",
       "too_long": "It is longer than the charger has room for.",
@@ -149,6 +190,8 @@
     "abort": {
       "cannot_connect": "The charger did not answer. Try again later.",
       "mapping_saved": "Thank you. What you found is in the charger's diagnostics. Download them from the three dots on the integration's page, and attach them to a mapping report on GitHub.",
+      "network_set": "The charger has the network now.",
+      "card_set": "The charger has the number now.",
       "connection_set": "The charger has it now."
     }
   },
@@ -572,6 +615,36 @@
       }
     },
     "number": {
+      "reconnection_highest_frequency": {
+        "name": "Reconnection highest frequency"
+      },
+      "reconnection_lowest_frequency": {
+        "name": "Reconnection lowest frequency"
+      },
+      "under_frequency_start": {
+        "name": "Under-frequency control start"
+      },
+      "under_frequency_stop": {
+        "name": "Under-frequency control stop"
+      },
+      "reconnection_highest_voltage": {
+        "name": "Reconnection highest voltage"
+      },
+      "reconnection_lowest_voltage": {
+        "name": "Reconnection lowest voltage"
+      },
+      "under_voltage_threshold": {
+        "name": "Under-voltage threshold"
+      },
+      "reconnection_time": {
+        "name": "Reconnection time"
+      },
+      "under_voltage_time": {
+        "name": "Under-voltage time"
+      },
+      "slow_start_rate": {
+        "name": "Slow start rate"
+      },
       "energy_to_charge": {
         "name": "Energy to charge"
       },
@@ -709,6 +782,42 @@
       }
     },
     "switch": {
+      "ground_check": {
+        "name": "Ground check"
+      },
+      "under_frequency_control": {
+        "name": "Under-frequency control"
+      },
+      "under_voltage_control": {
+        "name": "Under-voltage control"
+      },
+      "slow_start": {
+        "name": "Slow start"
+      },
+      "grid_protected": {
+        "name": "Grid settings protected"
+      },
+      "input_protected": {
+        "name": "Digital input protected"
+      },
+      "local_api": {
+        "name": "Local API (Home Assistant's connection)"
+      },
+      "local_api_over_wifi": {
+        "name": "Local API over Wi-Fi"
+      },
+      "local_api_login": {
+        "name": "Login on the local API"
+      },
+      "wifi_enabled": {
+        "name": "Wi-Fi"
+      },
+      "cloud_api": {
+        "name": "Cloud API"
+      },
+      "controller_search": {
+        "name": "Search for go-e's controller"
+      },
       "flexible_prices": {
         "name": "Flexible prices"
       },
@@ -930,6 +1039,13 @@
           "3_2_1": "L3, L2, L1"
         }
       },
+      "under_frequency_mode": {
+        "name": "Under-frequency control mode",
+        "state": {
+          "nominal": "Nominal power",
+          "actual": "Actual power"
+        }
+      },
       "summer_time": {
         "name": "Summer time",
         "state": {
@@ -1027,6 +1143,9 @@
       }
     },
     "text": {
+      "hotspot_name": {
+        "name": "Hotspot name"
+      },
       "name": {
         "name": "Charger's name"
       },
@@ -1152,7 +1271,14 @@
         "mqtt_discovery_topic": "MQTT topic for Home Assistant's discovery",
         "ocpp_server": "OCPP server",
         "ocpp_card": "OCPP card number",
-        "load_balancing_group": "Load balancing group"
+        "load_balancing_group": "Load balancing group",
+        "hotspot_password": "Hotspot password"
+      }
+    },
+    "who": {
+      "options": {
+        "consumer": "Consumer",
+        "installer": "Installer (electrician)"
       }
     },
     "weekdays": {

@@ -284,6 +284,36 @@
       }
     },
     "number": {
+      "reconnection_highest_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "reconnection_lowest_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "under_frequency_start": {
+        "default": "mdi:sine-wave"
+      },
+      "under_frequency_stop": {
+        "default": "mdi:sine-wave"
+      },
+      "reconnection_highest_voltage": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "reconnection_lowest_voltage": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "under_voltage_threshold": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "reconnection_time": {
+        "default": "mdi:timer-outline"
+      },
+      "under_voltage_time": {
+        "default": "mdi:timer-outline"
+      },
+      "slow_start_rate": {
+        "default": "mdi:trending-up"
+      },
       "energy_to_charge": {
         "default": "mdi:battery-arrow-up-outline"
       },
@@ -421,6 +451,42 @@
       }
     },
     "switch": {
+      "ground_check": {
+        "default": "mdi:earth"
+      },
+      "under_frequency_control": {
+        "default": "mdi:sine-wave"
+      },
+      "under_voltage_control": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "slow_start": {
+        "default": "mdi:trending-up"
+      },
+      "grid_protected": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "input_protected": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "local_api": {
+        "default": "mdi:api"
+      },
+      "local_api_over_wifi": {
+        "default": "mdi:api"
+      },
+      "local_api_login": {
+        "default": "mdi:lock-outline"
+      },
+      "wifi_enabled": {
+        "default": "mdi:wifi"
+      },
+      "cloud_api": {
+        "default": "mdi:cloud-key-outline"
+      },
+      "controller_search": {
+        "default": "mdi:magnify"
+      },
       "flexible_prices": {
         "default": "mdi:cash-clock"
       },
@@ -582,6 +648,9 @@
       "phase_order": {
         "default": "mdi:sine-wave"
       },
+      "under_frequency_mode": {
+        "default": "mdi:sine-wave"
+      },
       "summer_time": {
         "default": "mdi:sun-clock-outline"
       },
@@ -643,6 +712,9 @@
       }
     },
     "text": {
+      "hotspot_name": {
+        "default": "mdi:access-point"
+      },
       "name": {
         "default": "mdi:rename-outline"
       },

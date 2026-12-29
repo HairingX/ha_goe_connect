@@ -11,7 +11,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity, add_those_found, numbered, setting_category
+from .entity import (
+    GoeEntity,
+    add_those_found,
+    enabled_at_first,
+    numbered,
+    offered,
+    setting_category,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -29,7 +36,7 @@ TEXT_DESCRIPTIONS = tuple(
         translation_key=numbered(setting.name)[0],
         translation_placeholders=numbered(setting.name)[1],
         entity_category=setting_category(setting.everyday),
-        entity_registry_enabled_default=setting.everyday,
+        entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
     for setting in TEXTS
@@ -43,7 +50,8 @@ async def async_setup_entry(
 ) -> None:
     """Add the texts this charger has."""
     add_those_found(entry, async_add_entities, TEXT_DESCRIPTIONS,
-                    lambda each, reading: each.setting.exists(reading.values), GoeText)
+                    lambda each, reading: offered(entry, each.setting)
+                    and each.setting.exists(reading.values), GoeText)
 
 
 class GoeText(GoeEntity, TextEntity):

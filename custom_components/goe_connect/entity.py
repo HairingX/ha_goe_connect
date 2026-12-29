@@ -6,14 +6,14 @@ import re
 from abc import abstractmethod
 from collections.abc import Callable, Iterable
 
-from goe_connect import Reading
+from goe_connect import Reading, Setting
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, MANUFACTURER
+from .const import CONF_INSTALLER, DOMAIN, MANUFACTURER
 from .coordinator import GoeConfigEntry, GoeCoordinator
 
 
@@ -30,6 +30,17 @@ def numbered(name: str) -> tuple[str, dict[str, str]]:
 def setting_category(everyday: bool) -> EntityCategory | None:
     """Where a setting is shown: with the controls when most owners use it."""
     return None if everyday else EntityCategory.CONFIG
+
+
+def enabled_at_first[T](setting: Setting[T]) -> bool:
+    """Whether a setting is enabled when it is first added. Who has asked for the electrician's
+    wants to use them."""
+    return setting.everyday or setting.installer
+
+
+def offered[T](entry: GoeConfigEntry, setting: Setting[T]) -> bool:
+    """Whether a setting is for the one who uses this charger."""
+    return not setting.installer or entry.options.get(CONF_INSTALLER, False)
 
 
 def add_those_found[D](

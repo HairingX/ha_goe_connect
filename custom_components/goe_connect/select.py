@@ -10,7 +10,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity, add_those_found, setting_category
+from .entity import (
+    GoeEntity,
+    add_those_found,
+    enabled_at_first,
+    offered,
+    setting_category,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -28,7 +34,7 @@ SELECT_DESCRIPTIONS = tuple(
         translation_key=setting.name,
         options=list(setting.choices),
         entity_category=setting_category(setting.everyday),
-        entity_registry_enabled_default=setting.everyday,
+        entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
     for setting in CHOICES
@@ -42,7 +48,8 @@ async def async_setup_entry(
 ) -> None:
     """Add the selects this charger has."""
     add_those_found(entry, async_add_entities, SELECT_DESCRIPTIONS,
-                    lambda each, reading: each.setting.exists(reading.values), GoeSelect)
+                    lambda each, reading: offered(entry, each.setting)
+                    and each.setting.exists(reading.values), GoeSelect)
 
 
 class GoeSelect(GoeEntity, SelectEntity):

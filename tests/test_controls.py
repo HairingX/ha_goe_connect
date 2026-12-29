@@ -148,6 +148,17 @@ async def test_a_charger_that_is_gone_is_an_error(
     assert raised.value.translation_key == "cannot_connect"
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
+async def test_the_local_api_can_be_switched_off_and_then_nothing_is_known(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger,
+) -> None:
+    api = "switch.charger_local_api_home_assistant_s_connection"
+    await _call(hass, "switch.turn_off", api)
+    assert charger.was_set == [("hai", False)]
+    assert state(hass, api).state == "unavailable"
+
+
 async def test_only_what_most_owners_use_is_enabled(
     hass: HomeAssistant, loaded: MockConfigEntry
 ) -> None:

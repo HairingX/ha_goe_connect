@@ -11,7 +11,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity, add_those_found, setting_category
+from .entity import (
+    GoeEntity,
+    add_those_found,
+    enabled_at_first,
+    offered,
+    setting_category,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -28,7 +34,7 @@ SWITCH_DESCRIPTIONS = tuple(
         key=setting.name,
         translation_key=setting.name,
         entity_category=setting_category(setting.everyday),
-        entity_registry_enabled_default=setting.everyday,
+        entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
     for setting in SWITCHES
@@ -42,7 +48,8 @@ async def async_setup_entry(
 ) -> None:
     """Add the switches this charger has."""
     add_those_found(entry, async_add_entities, SWITCH_DESCRIPTIONS,
-                    lambda each, reading: each.setting.exists(reading.values), GoeSwitch)
+                    lambda each, reading: offered(entry, each.setting)
+                    and each.setting.exists(reading.values), GoeSwitch)
 
 
 class GoeSwitch(GoeEntity, SwitchEntity):

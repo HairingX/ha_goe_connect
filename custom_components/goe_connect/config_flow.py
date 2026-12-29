@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
@@ -10,6 +11,7 @@ import probatio
 from goe_connect import (
     PRIVATE_TEXTS,
     CannotConnectError,
+    Charger,
     GoeError,
     NotAChargerError,
     NotPossibleError,
@@ -27,6 +29,7 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_INSTALLER,
     CONF_UPDATE_INTERVAL,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -55,6 +58,16 @@ CONNECTION_SCHEMA = probatio.Schema({
             options=[setting.name for setting in PRIVATE_TEXTS], multiple=True,
             translation_key="connection")),
 })
+
+WHO: Final = "who"
+CONSUMER: Final = "consumer"
+INSTALLER: Final = "installer"
+CONFIRM: Final = "confirm"
+PLACE: Final = "place"
+NAME: Final = "name"
+PASSWORD: Final = "password"
+CARD_NUMBER: Final = "card_number"
+CARDS: Final = 10
 
 WHAT: Final = "what"
 VALUE: Final = "value"
@@ -90,6 +103,29 @@ async def _identify(hass: HomeAssistant, host: str) -> FoundCharger | str:
         return "no_values"
     # The library gives no reading without a serial number.
     return FoundCharger(charger.host, state.serial or "", state.name or state.model or "go-e")
+
+
+def choice(options: Sequence[str] | Sequence[dict[str, str]], names: str | None = None) -> Any:
+    """A list to choose one of `options` from, named in the user's language under `names`."""
+    config: dict[str, Any] = {"options": options}
+    if names is not None:
+        config["translation_key"] = names
+    return cast(Any, selector).SelectSelector(selector.SelectSelectorConfig(**config))
+
+
+async def _told(telling: Awaitable[None], field: str) -> dict[str, str]:
+    """Wait for the charger to do as it is told; what went wrong, by the form's field."""
+    try:
+        await telling
+    except NotPossibleError as err:
+        return {field: err.reason}
+    except RefusedError:
+        return {field: "refused"}
+    except NotTakenError:
+        return {field: "not_taken"}
+    except GoeError:
+        return {"base": "cannot_connect"}
+    return {}
 
 
 class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -207,14 +243,15 @@ class GoeOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to do."""
         return self.async_show_menu(
-            step_id="init", menu_options=["settings", "connection", "map"])
+            step_id="init", menu_options=[
+                "settings", "installer", "connection", "network", "card", "map"])
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """How often the charger is read."""
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
         schema = probatio.Schema({
             probatio.Required(CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL): probatio.All(
                 probatio.Coerce(int),
@@ -224,6 +261,65 @@ class GoeOptionsFlow(OptionsFlowWithReload):
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
         )
+
+    async def async_step_installer(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose whether the ground check and the limits of the grid can be set."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            installer = user_input[WHO] == INSTALLER
+            if not installer or user_input[CONFIRM]:
+                return self.async_create_entry(
+                    data={**self.config_entry.options, CONF_INSTALLER: installer})
+            errors[CONFIRM] = "not_confirmed"
+        now = INSTALLER if self.config_entry.options.get(CONF_INSTALLER) else CONSUMER
+        schema = probatio.Schema({
+            probatio.Required(WHO, default=now): choice([CONSUMER, INSTALLER], "who"),
+            probatio.Optional(CONFIRM, default=False): bool,
+        })
+        return self.async_show_form(
+            step_id="installer",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input), errors=errors)
+
+    async def async_step_network(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Give the charger a Wi-Fi network, or let it forget one."""
+        charger, errors = self._charger(), dict[str, str]()
+        if user_input is not None:
+            errors = await _told(charger.set_network(
+                int(user_input[PLACE]), user_input.get(NAME, ""), user_input.get(PASSWORD, "")), NAME)
+            if not errors:
+                return self.async_abort(reason="network_set")
+        try:
+            networks = await charger.read_networks()
+        except GoeError:
+            return self.async_abort(reason="cannot_connect")
+        places = [{"value": str(place), "label": f"{place}: {name or '-'}"}
+                  for place, name in enumerate(networks, 1)]
+        return self.async_show_form(step_id="network", errors=errors, data_schema=probatio.Schema({
+            probatio.Required(PLACE): choice(places),
+            probatio.Optional(NAME): str,
+            probatio.Optional(PASSWORD): HIDDEN,
+        }))
+
+    async def async_step_card(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Give a card its number."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = await _told(self._charger().set_card_number(
+                int(user_input[PLACE]), user_input[CARD_NUMBER]), CARD_NUMBER)
+            if not errors:
+                return self.async_abort(reason="card_set")
+        return self.async_show_form(step_id="card", errors=errors, data_schema=probatio.Schema({
+            probatio.Required(PLACE): choice([str(card) for card in range(1, CARDS + 1)]),
+            probatio.Required(CARD_NUMBER): HIDDEN,
+        }))
+
+    def _charger(self) -> Charger:
+        entry: GoeConfigEntry = self.config_entry
+        return new_charger(self.hass, entry.data[CONF_HOST])
 
     async def async_step_connection(
         self, user_input: dict[str, Any] | None = None
@@ -249,22 +345,13 @@ class GoeOptionsFlow(OptionsFlowWithReload):
 
     async def _set_connection(self, wanted: dict[str, str]) -> dict[str, str]:
         """Set each of `wanted`; what went wrong, by the field it went wrong for."""
-        entry: GoeConfigEntry = self.config_entry
-        charger = new_charger(self.hass, entry.data[CONF_HOST])
+        charger = self._charger()
         errors: dict[str, str] = {}
         for setting in PRIVATE_TEXTS:
-            if setting.name not in wanted:
-                continue
-            try:
-                await charger.set(setting, wanted[setting.name])
-            except NotPossibleError as err:
-                errors[setting.name] = err.reason
-            except RefusedError:
-                errors[setting.name] = "refused"
-            except NotTakenError:
-                errors[setting.name] = "not_taken"
-            except GoeError:
-                return errors | {"base": "cannot_connect"}
+            if setting.name in wanted:
+                errors |= await _told(charger.set(setting, wanted[setting.name]), setting.name)
+            if "base" in errors:
+                break
         return errors
 
     # ------------------------------------------------------------------------------- the guide
