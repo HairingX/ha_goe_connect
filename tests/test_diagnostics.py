@@ -212,3 +212,11 @@ def test_what_was_sent_is_taken_out_of_what_the_charger_said(said: str, kept: st
     events = Events()
     events.add("name", said)
     assert events.all()[0]["error"] == kept
+
+
+async def test_a_car_name_that_is_not_in_the_list_is_not_in_the_file(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    """Another program can give the charger any name for the car."""
+    charger.values["ct"] = "Inas Zoe"
+    assert "Inas Zoe" not in str(await _file(hass, loaded))

@@ -113,21 +113,14 @@ A changed Modbus port counts when Modbus is switched off and on again.
 
 *Temporary current limit* is taken off by the charger about 10 minutes after it was last set.
 
-### A car of your own
+### A car that is not in the list
 
-Is your car not in the list of *Car*, or does it behave otherwise than the list says, as a new version of a
-model can? On the integration's page, choose **Add a car**, and give it a name and what it needs. It then
-is a choice in *Car*. You can change and delete it there too.
+Choose *Standard* in *Car*, and set what your car needs one by one: *Lowest charging current*, *Pausing
+allowed*, *Shortest pause*, *Simulate unplugging* and *Phases*. That is all the list holds for a car: how
+it is paused and woken. How fast it charges is up to the car and *Charging current*.
 
-Only Home Assistant knows the name. To the charger and go-e's app it is the standard car with your values:
-go-e's app stops working on a charger whose car has a name the app does not know. Home Assistant
-remembers which of your cars it gave the charger, also over a restart, and shows it for as long as the
-charger has its values: *Car* shows *Standard* again when one of them is changed elsewhere.
-
-A car you change keeps being the chosen one. The charger gets its new values when you choose it again.
-
-The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
-current*, so a version that only charges faster needs no car of its own.
+Another name than those of the list is never given to the charger, as go-e's app stops working on a
+charger whose car has a name the app does not know.
 
 ### Consumer or installer
 

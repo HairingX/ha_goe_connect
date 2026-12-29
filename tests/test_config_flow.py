@@ -18,6 +18,7 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.goe_connect.const import CONF_UPDATE_INTERVAL, DOMAIN
+from custom_components.goe_connect.coordinator import GoeCoordinator
 from custom_components.goe_connect.mapping import NOTES_KEPT, async_add_note, async_load_mapping
 
 from .conftest import SERIAL, TITLE, state
@@ -450,3 +451,52 @@ async def test_only_the_latest_notes_are_kept_and_they_go_with_the_entry(
     assert (len(notes), notes[0]["number"]) == (NOTES_KEPT, 1)
     await hass.config_entries.async_remove(loaded.entry_id)
     assert await async_load_mapping(hass, loaded.entry_id) == []
+
+
+@pytest.fixture
+def setups(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The address of each time a charger is set up."""
+    made: list[str] = []
+
+    def counted(hass: HomeAssistant, entry: MockConfigEntry) -> GoeCoordinator:
+        made.append(entry.data[CONF_HOST])
+        return GoeCoordinator(hass, entry)
+
+    monkeypatch.setattr("custom_components.goe_connect.GoeCoordinator", counted)
+    return made
+
+
+@pytest.fixture
+async def written_otherwise(
+    hass: HomeAssistant, charger: SimulatedCharger, setups: list[str]
+) -> MockConfigEntry:
+    """A charger that runs, with its address written in another way than the flows write it."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Charger", unique_id=SERIAL,
+                            data={CONF_HOST: f"{charger.host}/"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_the_address_of_a_charger_that_runs_is_changed_with_one_reload(
+    hass: HomeAssistant, written_otherwise: MockConfigEntry, charger: SimulatedCharger,
+    setups: list[str],
+) -> None:
+    shown = cast(Step, await written_otherwise.start_reconfigure_flow(hass))
+    result = await _send(hass.config_entries.flow, shown, {CONF_HOST: charger.host})
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert setups == [f"{charger.host}/", charger.host]
+
+
+async def test_a_charger_that_runs_and_is_found_elsewhere_is_moved_with_one_reload(
+    hass: HomeAssistant, written_otherwise: MockConfigEntry, charger: SimulatedCharger,
+    setups: list[str],
+) -> None:
+    info = DhcpServiceInfo(ip=charger.host, hostname="go-echarger_123456", macaddress="00005e005301")
+    result = cast(Step, await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=info))
+    await hass.async_block_till_done()
+    assert result["reason"] == "already_configured"
+    assert setups == [f"{charger.host}/", charger.host]

@@ -9,7 +9,6 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .cars import given_now, own_cars
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import (
     GoeEntity,
@@ -61,34 +60,24 @@ async def async_setup_entry(
 
 
 class GoeCar(GoeEntity, SelectEntity):
-    """The car that charges here.
+    """The car that charges here, from go-e's list.
 
-    A car of the owner's own is the standard car to the charger, with other values: go-e's app
-    stops working with a name it does not know. Which of them it is, the coordinator keeps.
+    No other name is given to the charger: go-e's app stops working with one it does not know.
     """
 
     def __init__(self, coordinator: GoeCoordinator, description: SelectEntityDescription) -> None:
-        """The car of the coordinator's charger, from go-e's list and its owner's own."""
+        """The car of the coordinator's charger."""
         super().__init__(coordinator, description)
-        self._own = own_cars(coordinator.config_entry)
-        self._attr_options = [each.name for each in (*CARS, *self._own.values())]
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:
         """Take over which car `reading` says is chosen; unknown for a name that is not in the list."""
         found = car(reading.values)
-        given = given_now(reading.values, self._own, self.coordinator.given)
-        if given is not None and given.subentry_id in self._own:
-            # By its name of now, also when its values were changed after it was chosen.
-            found = self._own[given.subentry_id]
         self._attr_current_option = None if found is None else found.name
 
     async def async_select_option(self, option: str) -> None:
         """Choose the car `option`."""
-        own = next((key for key, each in self._own.items() if each.name == option), None)
-        wanted = self._own[own] if own is not None else next(
-            each for each in CARS if each.name == option)
-        await self.coordinator.async_set_car(wanted, own)
+        await self.coordinator.async_set_car(next(each for each in CARS if each.name == option))
 
 
 class GoeSelect(GoeEntity, SelectEntity):

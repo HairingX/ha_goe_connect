@@ -14,7 +14,6 @@ from homeassistant.helpers.typing import ConfigType
 
 from .binary_sensor import BINARY_SENSORS
 from .button import BUTTON_DESCRIPTIONS
-from .cars import async_remove_given
 from .const import DOMAIN
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import offered
@@ -66,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
 
 
 async def _reload(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Set the charger up anew when its settings or its owner's cars have changed."""
+    """Set the charger up anew when its settings have changed."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -88,7 +87,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Remove what is kept of the mapping guide, the diagnostics and the car."""
+    """Remove what the mapping guide and the diagnostics stored."""
     await async_remove_mapping(hass, entry.entry_id)
     await async_remove_history(hass, entry.entry_id)
-    await async_remove_given(hass, entry.entry_id)
