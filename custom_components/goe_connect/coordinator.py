@@ -28,6 +28,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .cars import Given, async_load_given, async_save_given, given_now, own_cars
 from .const import CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL, DOMAIN
 from .history import Events, async_note_firmware
 
@@ -90,6 +91,12 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         self._noted: str | None = None
         """The firmware whose values have been noted."""
         self._tries = NOTE_TRIES
+        self.given: Given | None = None
+        """The car of the owner's own that the charger was given last."""
+
+    async def _async_setup(self) -> None:
+        """Take over what is kept of the car, before the first reading."""
+        self.given = await async_load_given(self.hass, self.config_entry.entry_id)
 
     async def _async_update_data(self) -> Reading:
         placeholders = {"host": self.charger.host}
@@ -133,13 +140,25 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         """Set the charger, see that it has taken it, and show what it then says."""
         await self._told(setting.name, self.charger.set(setting, value))
 
-    async def async_set_car(self, wanted: Car, before: Car | None) -> None:
+    async def async_set_car(self, wanted: Car, subentry_id: str | None) -> None:
         """Choose the car, with what it needs, and show what the charger then says.
 
         Args:
-            before: the car that was chosen, when it is one of the owner's own.
+            subentry_id: the car, when it is one of the owner's own.
         """
-        await self._told("car", self.charger.set_car(wanted, before))
+        raw = self.data.values
+        # What was given last also when a value of it was changed elsewhere since: the library
+        # sees whether the charger can still have that car.
+        before = given_now(raw, own_cars(self.config_entry), self.given) or self.given
+        given = None if subentry_id is None else Given(subentry_id, wanted)
+
+        async def choose() -> None:
+            await self.charger.set_car(wanted, None if before is None else before.car)
+            # Kept before the charger is read again, so that reading shows this car.
+            self.given = given
+            await async_save_given(self.hass, self.config_entry.entry_id, given)
+
+        await self._told("car", choose())
 
     async def async_run(self, action: Action) -> None:
         """Tell the charger to do something, and show what it then says."""

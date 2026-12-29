@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, cast
 
+from goe_connect import GoeClient
 from goe_connect.testing import SimulatedCharger
 import pytest
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_RECONFIGURE, SOURCE_USER
@@ -14,6 +15,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.goe_connect.cars import async_remove_given
 from custom_components.goe_connect.const import DOMAIN
 from custom_components.goe_connect.coordinator import GoeCoordinator
 from custom_components.goe_connect.diagnostics import async_get_config_entry_diagnostics
@@ -61,26 +63,40 @@ async def test_a_car_of_ones_own_is_a_choice_and_is_set_with_what_it_needs(
     assert state(hass, CAR).state == "Enyaq 2027"
 
 
-async def test_a_car_of_ones_own_is_told_from_the_chargers_values(
+async def _choose(hass: HomeAssistant, option: str) -> None:
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": CAR, "option": option}, blocking=True)
+
+
+async def _restart(hass: HomeAssistant, entry: MockConfigEntry, *, forgotten: bool = False) -> None:
+    """Set the charger up anew, as when Home Assistant starts; `forgotten` without what was kept."""
+    if forgotten:
+        await async_remove_given(hass, entry.entry_id)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_which_car_of_ones_own_is_chosen_is_kept_over_a_restart(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
     """Its name is never given to the charger: go-e's app stops working with one it does not know."""
     await _answer(hass, await _form(hass, loaded), MINE)
     await _answer(hass, await _form(hass, loaded), MINE | {"name": "Same values"})
-    await hass.services.async_call(
-        "select", "select_option", {"entity_id": CAR, "option": "Same values"}, blocking=True)
+    await _choose(hass, "Same values")
     assert state(hass, CAR).state == "Same values"
-    # Home Assistant starts again: the first of those that fit is shown.
-    await hass.config_entries.async_reload(loaded.entry_id)
-    await hass.async_block_till_done()
+    await _restart(hass, loaded)
+    assert state(hass, CAR).state == "Same values"
+    # Without what was kept, the first of those that fit the charger's values is shown.
+    await _restart(hass, loaded, forgotten=True)
     assert state(hass, CAR).state == "Enyaq 2027"
     # Someone changes a value in go-e's app, where it is the standard car.
     charger.values["mcpd"] = 0
     await later()
     assert state(hass, CAR).state == "standard"
-    await hass.services.async_call(
-        "select", "select_option", {"entity_id": CAR, "option": "skoda_enyaq"}, blocking=True)
+    await _choose(hass, "skoda_enyaq")
     assert charger.values["ct"] == "SkodaEnyaq"
+    assert state(hass, CAR).state == "skoda_enyaq"
+    await _restart(hass, loaded)
     assert state(hass, CAR).state == "skoda_enyaq"
 
 
@@ -89,10 +105,129 @@ async def test_a_car_of_ones_own_with_the_standard_values_is_shown_while_it_is_c
 ) -> None:
     plain = MINE | {"name": "Plain", "lowest_current": 6, "pause": 0, "woken": False}
     await _answer(hass, await _form(hass, loaded), plain)
+    await _choose(hass, "standard")
     assert state(hass, CAR).state == "standard"
-    await hass.services.async_call(
-        "select", "select_option", {"entity_id": CAR, "option": "Plain"}, blocking=True)
+    await _choose(hass, "Plain")
     assert state(hass, CAR).state == "Plain"
+    await _restart(hass, loaded)
+    assert state(hass, CAR).state == "Plain"
+    # Without what was kept it cannot be told from the standard car, which then comes first.
+    await _restart(hass, loaded, forgotten=True)
+    assert state(hass, CAR).state == "standard"
+
+
+async def test_which_car_is_chosen_is_not_lost_to_a_reading_while_it_is_set(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _answer(hass, await _form(hass, loaded), MINE)
+    await _answer(hass, await _form(hass, loaded), MINE | {"name": "Same values"})
+    await _choose(hass, "Enyaq 2027")
+    coordinator: GoeCoordinator = loaded.runtime_data
+    write = GoeClient.write
+
+    async def read_meanwhile(client: GoeClient, values: Mapping[str, object]) -> None:
+        await coordinator.async_refresh()
+        await write(client, values)
+        await coordinator.async_refresh()
+
+    monkeypatch.setattr(GoeClient, "write", read_meanwhile)
+    await _choose(hass, "Same values")
+    assert state(hass, CAR).state == "Same values"
+
+
+ONE_PHASE = MINE | {"name": "Twizy", "one_phase": True}
+PLAIN_ONE_PHASE = ONE_PHASE | {"lowest_current": 6, "pause": 0, "woken": False}
+"""As the form is at first, so only its one phase tells it from the standard car."""
+
+
+@pytest.mark.parametrize("forgotten", [False, True])
+@pytest.mark.parametrize("car", [ONE_PHASE, PLAIN_ONE_PHASE])
+async def test_the_phases_are_set_free_after_a_one_phase_car_also_after_a_restart(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger,
+    car: dict[str, Any], forgotten: bool,
+) -> None:
+    # One with three phases and the same values otherwise comes before it.
+    await _answer(hass, await _form(hass, loaded), car | {"name": "Three", "one_phase": False})
+    await _answer(hass, await _form(hass, loaded), car)
+    await _choose(hass, "Twizy")
+    assert charger.values["psm"] == 1
+    await _restart(hass, loaded, forgotten=forgotten)
+    assert state(hass, CAR).state == "Twizy"
+    await _choose(hass, "skoda_enyaq")
+    assert charger.values["psm"] == 0
+
+
+@pytest.mark.parametrize("taken_away", [False, True])
+async def test_the_phases_are_set_free_after_a_one_phase_car_that_was_changed_or_taken_away(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, taken_away: bool
+) -> None:
+    await _answer(hass, await _form(hass, loaded), ONE_PHASE)
+    await _choose(hass, "Twizy")
+    [subentry] = loaded.subentries.values()
+    if taken_away:
+        hass.config_entries.async_remove_subentry(loaded, subentry.subentry_id)
+        await hass.async_block_till_done()
+        assert state(hass, CAR).state == "standard"
+    else:
+        await _answer(hass, await _form(hass, loaded, subentry.subentry_id),
+                      ONE_PHASE | {"name": "Twizy 45", "lowest_current": 10})
+        # It is still the car that is chosen; the charger gets its new values when it is chosen again.
+        assert state(hass, CAR).state == "Twizy 45"
+        assert charger.values["mca"] == 8
+    await _choose(hass, "skoda_enyaq")
+    assert charger.values["psm"] == 0
+
+
+async def test_a_changed_car_gives_the_charger_its_new_values_when_it_is_chosen_again(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    await _answer(hass, await _form(hass, loaded), ONE_PHASE)
+    await _choose(hass, "Twizy")
+    [subentry] = loaded.subentries.values()
+    await _answer(hass, await _form(hass, loaded, subentry.subentry_id),
+                  ONE_PHASE | {"lowest_current": 10, "one_phase": False})
+    await _choose(hass, "Twizy")
+    assert (charger.values["mca"], charger.values["psm"]) == (10, 0)
+    assert state(hass, CAR).state == "Twizy"
+
+
+async def test_the_phases_are_set_free_after_a_value_of_a_one_phase_car_was_changed_elsewhere(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    await _answer(hass, await _form(hass, loaded), ONE_PHASE)
+    await _choose(hass, "Twizy")
+    charger.values["mcpd"] = 0
+    await later()
+    assert state(hass, CAR).state == "standard"
+    await _choose(hass, "skoda_enyaq")
+    assert charger.values["psm"] == 0
+
+
+async def test_the_owners_own_choice_of_phases_is_left_after_another_car_was_chosen_elsewhere(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    await _answer(hass, await _form(hass, loaded), ONE_PHASE)
+    await _choose(hass, "Twizy")
+    charger.values |= {"ct": "kiaSoul", "su": True, "mcpd": 0}
+    await later()
+    assert state(hass, CAR).state == "kia_soul"
+    charger.was_set.clear()
+    await _choose(hass, "skoda_enyaq")
+    assert "psm" not in dict(charger.was_set)
+
+
+async def test_what_is_kept_of_the_car_goes_with_the_charger(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger,
+    hass_storage: dict[str, Any],
+) -> None:
+    await _answer(hass, await _form(hass, loaded), MINE)
+    await _choose(hass, "Enyaq 2027")
+    kept = f"{DOMAIN}.car.{loaded.entry_id}"
+    assert hass_storage[kept]["data"]["car"]["lowest_current"] == 8
+    await hass.config_entries.async_remove(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert kept not in hass_storage
 
 
 async def test_a_car_is_changed_and_taken_away(
@@ -189,8 +324,7 @@ async def test_a_one_phase_car_of_ones_own_sets_the_phases_free_again(
 ) -> None:
     await _answer(hass, await _form(hass, loaded), MINE | {"one_phase": True})
     for option in ("Enyaq 2027", "skoda_enyaq"):
-        await hass.services.async_call(
-            "select", "select_option", {"entity_id": CAR, "option": option}, blocking=True)
+        await _choose(hass, option)
     assert [value for key, value in charger.was_set if key == "psm"] == [1, 0]
 
 

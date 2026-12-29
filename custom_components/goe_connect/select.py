@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from goe_connect import CARS, CHOICES, Car, ChoiceSetting, Reading, car, fits
+from goe_connect import CARS, CHOICES, ChoiceSetting, Reading, car
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .cars import own_cars
+from .cars import given_now, own_cars
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import (
     GoeEntity,
@@ -42,9 +42,6 @@ SELECT_DESCRIPTIONS = tuple(
 )
 
 
-STANDARD = CARS[0]
-"""What a car that is not in go-e's list is to the charger."""
-
 CAR = SelectEntityDescription(
     key="car", translation_key="car", options=[each.name for each in CARS])
 """The car, which sets what that car needs along with it."""
@@ -67,37 +64,31 @@ class GoeCar(GoeEntity, SelectEntity):
     """The car that charges here.
 
     A car of the owner's own is the standard car to the charger, with other values: go-e's app
-    stops working with a name it does not know. Which of them it is, is told from those values.
+    stops working with a name it does not know. Which of them it is, the coordinator keeps.
     """
 
     def __init__(self, coordinator: GoeCoordinator, description: SelectEntityDescription) -> None:
         """The car of the coordinator's charger, from go-e's list and its owner's own."""
         super().__init__(coordinator, description)
         self._own = own_cars(coordinator.config_entry)
-        self._chosen: Car | None = None
-        """The car of the owner's own that was chosen here, as two of them can have the same values."""
-        self._attr_options = [each.name for each in (*CARS, *self._own)]
+        self._attr_options = [each.name for each in (*CARS, *self._own.values())]
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:
         """Take over which car `reading` says is chosen; unknown for a name that is not in the list."""
         found = car(reading.values)
-        if found is STANDARD:
-            fitting = [each for each in self._own if fits(each, reading.values)]
-            if self._chosen not in fitting:
-                # The standard car itself comes first when the charger has its values.
-                first = None if fits(STANDARD, reading.values) or not fitting else fitting[0]
-                self._chosen = first
-            found = self._chosen or found
-        else:
-            self._chosen = None
+        given = given_now(reading.values, self._own, self.coordinator.given)
+        if given is not None and given.subentry_id in self._own:
+            # By its name of now, also when its values were changed after it was chosen.
+            found = self._own[given.subentry_id]
         self._attr_current_option = None if found is None else found.name
 
     async def async_select_option(self, option: str) -> None:
         """Choose the car `option`."""
-        wanted = next(each for each in (*CARS, *self._own) if each.name == option)
-        before, self._chosen = self._chosen, wanted if wanted in self._own else None
-        await self.coordinator.async_set_car(wanted, before)
+        own = next((key for key, each in self._own.items() if each.name == option), None)
+        wanted = self._own[own] if own is not None else next(
+            each for each in CARS if each.name == option)
+        await self.coordinator.async_set_car(wanted, own)
 
 
 class GoeSelect(GoeEntity, SelectEntity):

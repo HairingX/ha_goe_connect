@@ -120,9 +120,11 @@ model can? On the integration's page, choose **Add a car**, and give it a name a
 is a choice in *Car*. You can change and delete it there too.
 
 Only Home Assistant knows the name. To the charger and go-e's app it is the standard car with your values:
-go-e's app stops working on a charger whose car has a name the app does not know. Home Assistant tells
-which of your cars it is from the values the charger has, so it shows *Standard* again when one of them
-is changed elsewhere.
+go-e's app stops working on a charger whose car has a name the app does not know. Home Assistant
+remembers which of your cars it gave the charger, also over a restart, and shows it for as long as the
+charger has its values: *Car* shows *Standard* again when one of them is changed elsewhere.
+
+A car you change keeps being the chosen one. The charger gets its new values when you choose it again.
 
 The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
 current*, so a version that only charges faster needs no car of its own.
