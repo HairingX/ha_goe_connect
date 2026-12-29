@@ -113,6 +113,15 @@ A changed Modbus port counts when Modbus is switched off and on again.
 
 *Temporary current limit* is taken off by the charger about 10 minutes after it was last set.
 
+### A car of your own
+
+Is your car not in the list of *Car*, or does it behave otherwise than the list says, as a new version of a
+model can? On the integration's page, choose **Add a car**, and give it a name and what it needs. It then
+is a choice in *Car*, and go-e's app is given the same name. You can change and delete it there too.
+
+The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
+current*, so a version that only charges faster needs no car of its own.
+
 ### Consumer or installer
 
 Settings > Devices & services > go-e Connect > **Configure > Consumer or installer**.

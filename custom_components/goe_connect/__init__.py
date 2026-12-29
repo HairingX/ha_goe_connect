@@ -59,8 +59,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _remove_unknown_entities(hass, entry)
+    entry.async_on_unload(entry.add_update_listener(_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _reload(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
+    """Set the charger up anew when its settings or its owner's cars have changed."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 def _remove_unknown_entities(hass: HomeAssistant, entry: GoeConfigEntry) -> None:

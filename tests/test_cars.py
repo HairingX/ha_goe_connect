@@ -1,0 +1,99 @@
+"""Cars an owner describes, and choosing them."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any, cast
+
+from goe_connect.testing import SimulatedCharger
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
+
+from .conftest import state
+
+CAR = "select.charger_car"
+MINE = {"name": "Enyaq 2027", "lowest_current": 8, "can_pause": True, "pause": 60, "woken": True,
+        "one_phase": False}
+
+type Step = dict[str, Any]
+type Configure = Callable[[str, dict[str, Any]], Awaitable[Step]]
+
+
+async def _send(manager: object, at: Step, answer: dict[str, Any]) -> Step:
+    """Answer a step. Home Assistant annotates the answer as a bare `dict`, so the method is taken
+    by name, with the types it has."""
+    return await cast(Configure, getattr(manager, "async_configure"))(at["flow_id"], answer)
+
+
+async def _form(hass: HomeAssistant, entry: MockConfigEntry, subentry_id: str | None = None) -> Step:
+    context = {"source": SOURCE_USER} if subentry_id is None else {
+        "source": SOURCE_RECONFIGURE, "subentry_id": subentry_id}
+    return cast(Step, await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "car"), context=cast(Any, context)))
+
+
+async def _answer(hass: HomeAssistant, at: Step, answer: dict[str, Any]) -> Step:
+    result = await _send(hass.config_entries.subentries, at, answer)
+    await hass.async_block_till_done()
+    return result
+
+
+async def test_a_car_of_ones_own_is_a_choice_and_is_set_with_what_it_needs(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    assert "Enyaq 2027" not in state(hass, CAR).attributes["options"]
+    added = await _answer(hass, await _form(hass, loaded), MINE)
+    assert (added["type"], added["title"]) == (FlowResultType.CREATE_ENTRY, "Enyaq 2027")
+    assert state(hass, CAR).attributes["options"][-1] == "Enyaq 2027"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": CAR, "option": "Enyaq 2027"}, blocking=True)
+    assert dict(charger.was_set) == {
+        "ct": "Enyaq 2027", "mca": 8, "acp": True, "su": True, "mcpd": 60_000}
+    assert state(hass, CAR).state == "Enyaq 2027"
+
+
+async def test_a_car_is_changed_and_taken_away(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    await _answer(hass, await _form(hass, loaded), MINE)
+    [subentry] = loaded.subentries.values()
+    shown = await _form(hass, loaded, subentry.subentry_id)
+    changed = await _answer(hass, shown, MINE | {"name": "Enyaq 85x", "pause": 120})
+    assert (changed["type"], changed["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
+    [subentry] = loaded.subentries.values()
+    assert (subentry.title, subentry.unique_id, subentry.data["pause"]) == (
+        "Enyaq 85x", "enyaq 85x", 120)
+    assert state(hass, CAR).attributes["options"][-1] == "Enyaq 85x"
+    charger.values["ct"] = "Enyaq 85x"
+    hass.config_entries.async_remove_subentry(loaded, subentry.subentry_id)
+    await hass.async_block_till_done()
+    assert "Enyaq 85x" not in state(hass, CAR).attributes["options"]
+    assert state(hass, CAR).state == "unknown"
+
+
+async def test_a_car_that_cannot_be_is_told_at_its_field(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    form = await _form(hass, loaded)
+    for name, reason in (("SkodaEnyaq", "name_taken"), ("n" * 65, "too_long"), ("  ", "wrong_form")):
+        form = await _answer(hass, form, MINE | {"name": name})
+        assert form["errors"] == {"name": reason}, name
+    await _answer(hass, form, MINE)
+    again = await _answer(hass, await _form(hass, loaded), MINE | {"name": "enyaq 2027"})
+    assert again["errors"] == {"name": "name_taken"}
+    [subentry] = loaded.subentries.values()
+    same = await _answer(hass, await _form(hass, loaded, subentry.subentry_id), MINE)
+    assert same["reason"] == "reconfigure_successful"
+
+
+async def test_the_address_of_a_charger_that_runs_is_changed_with_one_reload(
+    hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    shown = cast(Step, await loaded.start_reconfigure_flow(hass))
+    result = await _send(hass.config_entries.flow, shown, {CONF_HOST: f"http://{charger.host}/"})
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert loaded.data == {CONF_HOST: charger.host}

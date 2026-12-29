@@ -20,7 +20,13 @@ from goe_connect import (
     ValueChange,
     unnamed,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.config_entries import (
+    ConfigFlow,
+    ConfigFlowResult,
+    ConfigSubentryFlow,
+    OptionsFlow,
+    SubentryFlowResult,
+)
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
@@ -28,6 +34,16 @@ from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
 
+from .cars import (
+    CAN_PAUSE,
+    LOWEST_CURRENT,
+    NAME,
+    ONE_PHASE,
+    PAUSE,
+    SUBENTRY_CAR,
+    WOKEN,
+    described,
+)
 from .const import (
     CONF_INSTALLER,
     CONF_UPDATE_INTERVAL,
@@ -64,7 +80,6 @@ CONSUMER: Final = "consumer"
 INSTALLER: Final = "installer"
 CONFIRM: Final = "confirm"
 PLACE: Final = "place"
-NAME: Final = "name"
 PASSWORD: Final = "password"
 CARD_NUMBER: Final = "card_number"
 CARDS: Final = 10
@@ -145,7 +160,7 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
                 # The same charger can also wait to be added as discovered.
                 await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 # The same charger at a new address: move the entry there.
-                self._abort_if_unique_id_configured(updates={CONF_HOST: found.host})
+                self._moved_to(found)
                 return self.async_create_entry(title=found.title, data={CONF_HOST: found.host})
             errors["base"] = found
         return self.async_show_form(
@@ -171,7 +186,7 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
         if not isinstance(found, FoundCharger):
             return self.async_abort(reason=found)
         await self.async_set_unique_id(found.serial)
-        self._abort_if_unique_id_configured(updates={CONF_HOST: found.host})
+        self._moved_to(found)
         self._discovered = found
         self.context["title_placeholders"] = {"name": found.title}
         return await self.async_step_discovery_confirm()
@@ -200,6 +215,9 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
             if isinstance(found, FoundCharger):
                 await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 self._abort_if_unique_id_mismatch(reason="other_charger")
+                if entry.update_listeners:
+                    # A charger that is set up reloads itself when its entry changes.
+                    return self.async_update_and_abort(entry, data_updates={CONF_HOST: found.host})
                 return self.async_update_reload_and_abort(
                     entry, data_updates={CONF_HOST: found.host})
             errors["base"] = found
@@ -209,6 +227,22 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
                 SCHEMA, user_input if user_input is not None else entry.data),
             errors=errors,
         )
+
+    def _moved_to(self, found: FoundCharger) -> None:
+        """Abort when this charger is set up already, with its entry moved to where it is now."""
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, found.serial)
+        # A charger that is set up reloads itself when its entry changes.
+        self._abort_if_unique_id_configured(
+            updates={CONF_HOST: found.host},
+            reload_on_update=entry is None or not entry.update_listeners)
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: GoeConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """A charger's owner can describe cars of their own."""
+        return {SUBENTRY_CAR: CarFlow}
 
     @staticmethod
     @callback
@@ -225,7 +259,59 @@ def _lines(texts: list[str]) -> str:
     return "\n".join(shown) or "-"
 
 
-class GoeOptionsFlow(OptionsFlowWithReload):
+CAR_SCHEMA = probatio.Schema({
+    probatio.Required(NAME): str,
+    probatio.Required(LOWEST_CURRENT, default=6): probatio.All(
+        probatio.Coerce(int), probatio.Range(min=6, max=32)),
+    probatio.Required(CAN_PAUSE, default=True): bool,
+    probatio.Required(PAUSE, default=0): probatio.All(
+        probatio.Coerce(int), probatio.Range(min=0, max=3600)),
+    probatio.Required(WOKEN, default=False): bool,
+    probatio.Required(ONE_PHASE, default=False): bool,
+})
+
+
+class CarFlow(ConfigSubentryFlow):
+    """Describe a car that is not in go-e's list, or one that behaves otherwise."""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Add a car."""
+        return await self._car("user", user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change a car."""
+        return await self._car("reconfigure", user_input)
+
+    async def _car(self, step: str, user_input: dict[str, Any] | None) -> SubentryFlowResult:
+        entry = self._get_entry()
+        changed = self._get_reconfigure_subentry() if step == "reconfigure" else None
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                car = described(user_input)
+            except NotPossibleError as err:
+                errors[str(err).split(":")[0]] = err.reason
+            else:
+                same = car.name.casefold()
+                if any(other.unique_id == same and other is not changed
+                       for other in entry.subentries.values()):
+                    errors[NAME] = "name_taken"
+                elif changed is None:
+                    return self.async_create_entry(
+                        title=car.name, data=user_input | {NAME: car.name}, unique_id=same)
+                else:
+                    return self.async_update_and_abort(
+                        entry, changed, title=car.name, data=user_input | {NAME: car.name},
+                        unique_id=same)
+        shown = user_input or (changed.data if changed is not None else None)
+        return self.async_show_form(
+            step_id=step, data_schema=self.add_suggested_values_to_schema(CAR_SCHEMA, shown),
+            errors=errors)
+
+
+class GoeOptionsFlow(OptionsFlow):
     """The settings, the charger's connections, and a guide that finds out what its values mean.
     The guide only reads the charger."""
 
