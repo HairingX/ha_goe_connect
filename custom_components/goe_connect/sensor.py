@@ -286,9 +286,12 @@ MEASUREMENTS = frozenset({
     "average_battery_power", "average_grid_power", "average_power", "average_solar_power",
     "battery_power", "grid_power", "load_balancing_current", "phases_in_use", "power_factor_l1",
     "power_factor_l2", "power_factor_l3", "power_factor_n", "power_n", "present_price",
-    "solar_current_limit", "solar_power", "voltage_n",
+    "solar_current_change", "solar_current_limit", "solar_power", "solar_power_change",
+    "voltage_n",
 })
 """The details that go up and down. The other numbers are limits, or count energy or errors."""
+
+LONGEST_STATE = 255
 
 SAME_MOMENT = timedelta(seconds=5)
 """How far apart two answers can place the same moment, by how long each was on its way."""
@@ -317,6 +320,10 @@ def _detail(detail: Detail) -> GoeSensorDescription:
     device_class = DEVICE_CLASSES.get(detail.unit or "")
     options = None
     value: Callable[[Reading], StateType | datetime] = lambda reading: detail.read(reading.values)
+    if detail.kind is Kind.TEXT:
+        # Home Assistant takes no state longer than this.
+        value = lambda reading: None if (text := detail.read(reading.values)) is None else str(
+            text)[:LONGEST_STATE]
     if detail.kind is Kind.SINCE_START:
         device_class, value = SensorDeviceClass.TIMESTAMP, _moment(detail)
     elif detail.kind is Kind.CHOICE:

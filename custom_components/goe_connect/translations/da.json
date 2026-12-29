@@ -49,7 +49,10 @@
         "menu_options": {
           "settings": "Indstillinger",
           "map": "Kortlæg laderen",
-          "connection": "Servere og grupper"
+          "connection": "Servere og grupper",
+          "installer": "Forbruger eller installatør",
+          "network": "Wi-Fi-netværk",
+          "card": "Et korts nummer"
         }
       },
       "settings": {
@@ -125,6 +128,7 @@
           "ocpp_server": "OCPP-server",
           "ocpp_card": "OCPP-kortnummer",
           "load_balancing_group": "Gruppe til lastfordeling",
+          "hotspot_password": "Hotspottets adgangskode",
           "clear": "Tøm disse"
         },
         "data_description": {
@@ -135,10 +139,47 @@
           "load_balancing_group": "Den samme for alle ladere, der deler strømmen.",
           "clear": "Så har laderen ingen. For emnerne bruger den sine egne."
         }
+      },
+      "installer": {
+        "title": "Forbruger eller installatør",
+        "description": "Som installatør kan du også indstille jordkontrollen og elnettets grænser. **Jordkontrollen beskytter mod elektrisk stød, og en forkert indstilling kan koste liv.** Grænserne er bestemt af reglerne for dit elnet. Som forbruger kan du se dem, og knapperne til dem bliver fjernet.",
+        "data": {
+          "who": "Jeg er",
+          "confirm": "Jeg er uddannet elektriker og tager ansvaret"
+        },
+        "data_description": {
+          "confirm": "Kun nødvendig for en installatør."
+        }
+      },
+      "network": {
+        "title": "Wi-Fi-netværk",
+        "description": "Laderen prøver de netværk, den har her. Behold det, den bruger, indtil et nyt virker: Uden netværk kan den kun nås ved selve laderen gennem dens hotspot. Adgangskoden sendes til laderen og gemmes ikke i Home Assistant.",
+        "data": {
+          "place": "Plads",
+          "name": "Netværkets navn",
+          "password": "Adgangskode"
+        },
+        "data_description": {
+          "name": "Lad det være tomt for at glemme netværket på den plads."
+        }
+      },
+      "card": {
+        "title": "Et korts nummer",
+        "description": "Til et kort, du ikke har ved hånden. Et kort, du har, læres med sin knap: Hold det op til laderen, og tryk så på *Lær det sidst læste kort*. Nummeret gemmes ikke i Home Assistant.",
+        "data": {
+          "place": "Kort",
+          "card_number": "Nummer"
+        },
+        "data_description": {
+          "card_number": "Med tal og bogstaverne A til F, for eksempel 04A1B2C3."
+        }
       }
     },
     "error": {
       "cannot_connect": "Laderen svarede ikke. Prøv igen.",
+      "not_confirmed": "Bekræft, at du er elektriker.",
+      "out_of_range": "Den plads findes ikke.",
+      "not_there": "Laderen har ikke det kort.",
       "nothing_to_set": "Udfyld mindst ét felt.",
       "wrong_form": "Det har ikke den rigtige form.",
       "too_long": "Det er længere, end laderen har plads til.",
@@ -149,6 +190,8 @@
     "abort": {
       "cannot_connect": "Laderen svarede ikke. Prøv igen senere.",
       "mapping_saved": "Tak. Det, du har fundet, ligger i laderens diagnosefil. Hent den under de tre prikker på integrationens side, og vedhæft den til en mapping report på GitHub.",
+      "network_set": "Laderen har netværket nu.",
+      "card_set": "Laderen har nummeret nu.",
       "connection_set": "Laderen har fået det."
     }
   },
@@ -367,6 +410,78 @@
       "failsafe_countdown": {
         "name": "Sikkerhedsgrænse: nedtælling"
       },
+      "wifi_channel": {
+        "name": "Wi-Fi-kanal"
+      },
+      "wifi_bandwidth": {
+        "name": "Wi-Fi-båndbredde"
+      },
+      "networks_in_reach": {
+        "name": "Wi-Fi-netværk inden for rækkevidde"
+      },
+      "controllers_found": {
+        "name": "Fundne controllere"
+      },
+      "network_route": {
+        "name": "Netværksrute"
+      },
+      "solar_data_source": {
+        "name": "Kilde til soldata"
+      },
+      "mqtt_error": {
+        "name": "MQTT-fejl"
+      },
+      "ocpp_error": {
+        "name": "OCPP-fejl"
+      },
+      "cloud_error": {
+        "name": "Fejl fra skyen"
+      },
+      "solar_current_change": {
+        "name": "Solstrøm: ændring af strøm"
+      },
+      "solar_power_change": {
+        "name": "Solstrøm: ændring af effekt"
+      },
+      "size": {
+        "name": "Laderens størrelse"
+      },
+      "wifi_searched": {
+        "name": "Wi-Fi sidst søgt"
+      },
+      "solar_calculated": {
+        "name": "Solstrøm sidst beregnet"
+      },
+      "solar_surplus_calculated": {
+        "name": "Overskud af solstrøm sidst beregnet"
+      },
+      "solar_data_received": {
+        "name": "Soldata sidst modtaget"
+      },
+      "phase_switch_wished": {
+        "name": "Faseskift ønsket siden"
+      },
+      "mqtt_connected_since": {
+        "name": "MQTT forbundet siden"
+      },
+      "mqtt_failed": {
+        "name": "MQTT sidst fejlet"
+      },
+      "ocpp_connected_since": {
+        "name": "OCPP forbundet siden"
+      },
+      "ocpp_accepted_since": {
+        "name": "OCPP godkendt siden"
+      },
+      "ocpp_transaction_ended": {
+        "name": "OCPP-transaktion afsluttet"
+      },
+      "ocpp_failed": {
+        "name": "OCPP sidst fejlet"
+      },
+      "controller_searched": {
+        "name": "Controller sidst søgt"
+      },
       "average_power": {
         "name": "Gennemsnitlig effekt"
       },
@@ -564,6 +679,23 @@
           "nominal": "Nominel effekt",
           "actual": "Aktuel effekt"
         }
+      },
+      "wifi_connecting": {
+        "name": "Wi-Fi: forbindelsestrin",
+        "state": {
+          "idle": "Inaktiv",
+          "scanning": "Søger",
+          "connecting": "Forbinder",
+          "connected": "Forbundet"
+        }
+      },
+      "internet_time_status": {
+        "name": "Tid fra internettet: status",
+        "state": {
+          "not_set": "Ikke stillet",
+          "set": "Stillet",
+          "setting": "Bliver stillet"
+        }
       }
     },
     "update": {
@@ -572,6 +704,36 @@
       }
     },
     "number": {
+      "reconnection_highest_frequency": {
+        "name": "Genindkobling: højeste frekvens"
+      },
+      "reconnection_lowest_frequency": {
+        "name": "Genindkobling: laveste frekvens"
+      },
+      "under_frequency_start": {
+        "name": "Underfrekvens: start"
+      },
+      "under_frequency_stop": {
+        "name": "Underfrekvens: stop"
+      },
+      "reconnection_highest_voltage": {
+        "name": "Genindkobling: højeste spænding"
+      },
+      "reconnection_lowest_voltage": {
+        "name": "Genindkobling: laveste spænding"
+      },
+      "under_voltage_threshold": {
+        "name": "Underspænding: grænse"
+      },
+      "reconnection_time": {
+        "name": "Genindkobling: ventetid"
+      },
+      "under_voltage_time": {
+        "name": "Underspænding: tid"
+      },
+      "slow_start_rate": {
+        "name": "Blød start: hastighed"
+      },
       "energy_to_charge": {
         "name": "Energi, der skal lades"
       },
@@ -709,6 +871,42 @@
       }
     },
     "switch": {
+      "ground_check": {
+        "name": "Jordkontrol"
+      },
+      "under_frequency_control": {
+        "name": "Underfrekvensstyring"
+      },
+      "under_voltage_control": {
+        "name": "Underspændingsstyring"
+      },
+      "slow_start": {
+        "name": "Blød start"
+      },
+      "grid_protected": {
+        "name": "Netindstillinger beskyttet"
+      },
+      "input_protected": {
+        "name": "Digital indgang beskyttet"
+      },
+      "local_api": {
+        "name": "Lokalt API (Home Assistants forbindelse)"
+      },
+      "local_api_over_wifi": {
+        "name": "Lokalt API over Wi-Fi (Home Assistants forbindelse)"
+      },
+      "local_api_login": {
+        "name": "Login på det lokale API (lukker Home Assistant ude)"
+      },
+      "wifi_enabled": {
+        "name": "Wi-Fi (Home Assistants forbindelse)"
+      },
+      "cloud_api": {
+        "name": "API i skyen"
+      },
+      "controller_search": {
+        "name": "Søg efter go-e's controller"
+      },
       "flexible_prices": {
         "name": "Fleksible priser"
       },
@@ -930,6 +1128,36 @@
           "3_2_1": "L3, L2, L1"
         }
       },
+      "under_frequency_mode": {
+        "name": "Underfrekvens: metode",
+        "state": {
+          "nominal": "Nominel effekt",
+          "actual": "Aktuel effekt"
+        }
+      },
+      "car": {
+        "name": "Bil",
+        "state": {
+          "standard": "Standard",
+          "citroen_c_zero": "Citroën C-Zero",
+          "cupra_born": "Cupra Born",
+          "cupra_born_alternative": "Cupra Born (alternativ)",
+          "dacia_spring": "Dacia Spring",
+          "ford_explorer": "Ford Explorer",
+          "kia_soul": "Kia Soul",
+          "mercedes": "Mercedes",
+          "mitsubishi_i_miev": "Mitsubishi i-MiEV",
+          "opel_corsa_e": "Opel Corsa-e",
+          "peugeot_ion": "Peugeot iOn",
+          "porsche_taycan": "Porsche Taycan",
+          "renault_zoe": "Renault Zoe",
+          "skoda_enyaq": "Škoda Enyaq",
+          "ssangyong": "SsangYong",
+          "vw_id_before_3_2": "VW ID (software før 3.2)",
+          "vw_id_3_2": "VW ID (software 3.2 til 4.1)",
+          "vw_id_5": "VW ID (software 5)"
+        }
+      },
       "summer_time": {
         "name": "Sommertid",
         "state": {
@@ -1027,11 +1255,11 @@
       }
     },
     "text": {
+      "hotspot_name": {
+        "name": "Hotspottets navn"
+      },
       "name": {
         "name": "Laderens navn"
-      },
-      "car_type": {
-        "name": "Bil"
       },
       "time_zone_name": {
         "name": "Tidszonens navn"
@@ -1142,6 +1370,9 @@
     },
     "not_taken": {
       "message": "Laderen sagde ja, men gjorde det ikke."
+    },
+    "name_taken": {
+      "message": "Der findes allerede en bil med det navn."
     }
   },
   "selector": {
@@ -1152,7 +1383,14 @@
         "mqtt_discovery_topic": "MQTT-emne, hvor laderen melder sig til Home Assistant",
         "ocpp_server": "OCPP-server",
         "ocpp_card": "OCPP-kortnummer",
-        "load_balancing_group": "Gruppe til lastfordeling"
+        "load_balancing_group": "Gruppe til lastfordeling",
+        "hotspot_password": "Hotspottets adgangskode"
+      }
+    },
+    "who": {
+      "options": {
+        "consumer": "Forbruger",
+        "installer": "Installatør (elektriker)"
       }
     },
     "weekdays": {
@@ -1254,6 +1492,60 @@
           "name": "Nummer",
           "description": "Hvilken regel."
         }
+      }
+    }
+  },
+  "config_subentries": {
+    "car": {
+      "entry_type": "Bil",
+      "initiate_flow": {
+        "user": "Tilføj en bil"
+      },
+      "step": {
+        "user": {
+          "title": "Tilføj en bil",
+          "description": "Beskriv en bil, der ikke står på listen, eller en, der opfører sig anderledes, end listen siger. Så kan den vælges i *Bil*.",
+          "data": {
+            "name": "Navn",
+            "lowest_current": "Laveste strøm (A)",
+            "can_pause": "Tåler pauser",
+            "pause": "Korteste pause (sekunder)",
+            "woken": "Skal vækkes efter en pause",
+            "one_phase": "Lader kun på én fase"
+          },
+          "data_description": {
+            "name": "Laderen får dette navn.",
+            "lowest_current": "Laderen tilbyder aldrig bilen mindre. 6 passer til de fleste biler.",
+            "can_pause": "Slå det fra for en bil, der ikke lader igen, når laderen har holdt den tilbage.",
+            "pause": "Nogle biler kræver, at en pause varer et stykke tid, for eksempel 120 sekunder. 0 for ingen korteste pause.",
+            "woken": "Laderen lader så et øjeblik, som om stikket blev taget ud. Det vækker en bil, der er faldet i søvn."
+          }
+        },
+        "reconfigure": {
+          "title": "Ret bilen",
+          "description": "Laderen får de nye værdier, næste gang bilen bliver valgt.",
+          "data": {
+            "name": "Navn",
+            "lowest_current": "Laveste strøm (A)",
+            "can_pause": "Tåler pauser",
+            "pause": "Korteste pause (sekunder)",
+            "woken": "Skal vækkes efter en pause",
+            "one_phase": "Lader kun på én fase"
+          },
+          "data_description": {
+            "name": "Laderen får dette navn.",
+            "lowest_current": "Laderen tilbyder aldrig bilen mindre. 6 passer til de fleste biler.",
+            "can_pause": "Slå det fra for en bil, der ikke lader igen, når laderen har holdt den tilbage.",
+            "pause": "Nogle biler kræver, at en pause varer et stykke tid, for eksempel 120 sekunder. 0 for ingen korteste pause.",
+            "woken": "Laderen lader så et øjeblik, som om stikket blev taget ud. Det vækker en bil, der er faldet i søvn."
+          }
+        }
+      },
+      "error": {
+        "wrong_form": "Skriv et navn.",
+        "too_long": "Højst 64 tegn.",
+        "name_taken": "Der findes allerede en bil med det navn.",
+        "out_of_range": "Det er uden for, hvad en lader tager imod."
       }
     }
   }

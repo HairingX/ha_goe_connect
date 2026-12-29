@@ -21,7 +21,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity, add_those_found, numbered, setting_category
+from .entity import (
+    GoeEntity,
+    add_those_found,
+    enabled_at_first,
+    numbered,
+    offered,
+    setting_category,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -54,7 +61,7 @@ def _number(setting: NumberSetting) -> GoeNumberDescription:
         native_min_value=setting.low,
         native_step=setting.step,
         entity_category=setting_category(setting.everyday),
-        entity_registry_enabled_default=setting.everyday,
+        entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
 
@@ -69,7 +76,8 @@ async def async_setup_entry(
 ) -> None:
     """Add the numbers this charger has."""
     add_those_found(entry, async_add_entities, NUMBER_DESCRIPTIONS,
-                    lambda number, reading: number.setting.exists(reading.values), GoeNumber)
+                    lambda number, reading: offered(entry, number.setting)
+                    and number.setting.exists(reading.values), GoeNumber)
 
 
 class GoeNumber(GoeEntity, NumberEntity):

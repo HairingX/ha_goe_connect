@@ -62,6 +62,7 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 | Entity | What it sets |
 |---|---|
 | Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
+| Car | The car that charges, from the list of go-e's app. It sets what that car needs with it: the lowest current, whether and how long it is paused, and whether it has to be woken. The phases are set to one for a car that has one phase, and left for the charger to choose after such a car; otherwise they are not touched. *Unknown* is a car that is not in the list |
 | Ready by | The time of day the car must be ready, in Daily Trip |
 | Energy to charge | How much to charge by then, in Daily Trip |
 | Energy limit | Stop after this much, in every mode. 0 is no limit |
@@ -102,21 +103,51 @@ does not give, is not there at all.
 | The charger itself | Name, light and its colours, button, access, time zone, clock, restart |
 | Limits and pauses | The highest and lowest current, shortest charging time and pause, delays, phase switching |
 | Measurements | Voltage, current, power and power factor per phase, frequency, prices, signal strength |
-| For the electrician | The ground check and the limits of the grid. They can only be read |
+| Connection | The local API that Home Assistant uses, the cloud, Wi-Fi and the hotspot, as far as the charger has them |
+| For the electrician | How the ground check and the limits of the grid are set. See [Consumer or installer](#consumer-or-installer) |
 
 *Highest current that can be set* protects your installation. Never set it higher than what your
 electrician allows. The limits with an adapter stop at 16 A, which is what its plug is made for.
-
-The car chosen in go-e's app also sets the lowest current, pauses, simulated unplugging and phases that
-suit it. *Car* here sets only the name: set the others yourself, or choose the car in the app.
 
 A changed Modbus port counts when Modbus is switched off and on again.
 
 *Temporary current limit* is taken off by the charger about 10 minutes after it was last set.
 
+### A car of your own
+
+Is your car not in the list of *Car*, or does it behave otherwise than the list says, as a new version of a
+model can? On the integration's page, choose **Add a car**, and give it a name and what it needs. It then
+is a choice in *Car*, and the charger is given that name. You can change and delete it there too. The name
+is left out of the diagnostics.
+
+The list only holds how a car is paused and woken. How fast it charges is up to the car and *Charging
+current*, so a version that only charges faster needs no car of its own.
+
+### Consumer or installer
+
+Settings > Devices & services > go-e Connect > **Configure > Consumer or installer**.
+
+- **Consumer**, which it is until you change it: you see how the ground check and the limits of the
+  grid are set, and there are no controls for them.
+- **Installer:** they get controls as well. You have to confirm that you are a qualified electrician.
+  Go back to *Consumer* when you are done, and the controls are removed again.
+
+**The ground check protects against electric shock. A wrong setting can kill.** It counts after a restart
+of the charger. The limits of the grid are set by the rules of your grid.
+
+### Wi-Fi and cards
+
+Under **Configure > Wi-Fi networks** you give the charger a network or let it forget one, and under
+**Configure > Number of a card** you add a card you do not have at hand. Neither is kept by Home
+Assistant. Keep the network the charger uses until a new one works.
+
+*Local API* is Home Assistant's own connection. Switch it off, and it can only be switched on again in
+go-e's app. Some chargers also have *Local API over Wi-Fi*, *Wi-Fi* and *Login on the local API*: the first
+two cut the connection when switched off, and the login when switched on.
+
 ### Servers and groups
 
-The MQTT server, the OCPP server and the load balancing group can hold passwords. They are set under
+The MQTT server, the OCPP server, the load balancing group and the hotspot's password are private. They are set under
 Settings > Devices & services > go-e Connect > **Configure > Servers and groups**: Home Assistant
 keeps what entities and actions are set to, and it does not keep this. Under *Empty these* you take
 one away again.
@@ -245,13 +276,11 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
 
 ## Known limitations
 
-- These cannot be set, and why:
-  - The ground check and the limits of the grid: the first protects lives, and the others are set by
-    law. They are for the electrician.
-  - The Wi-Fi networks, the hotspot's password and the local HTTP API: one mistake, and Home
-    Assistant can no longer reach the charger.
-  - A price list of your own and certificates: they do not fit in the requests the charger takes.
-- Installing firmware, the scheduler of firmware 60 and the cards of firmware 60 are made after go-e's
+- A price list of your own and certificates cannot be set: they are longer than what the charger takes in
+  a request. Let an automation start and stop the charging by your own prices instead.
+- go-e's controller, chargers that only go-e's cloud can reach, and chargers before V3 are not supported.
+- Installing firmware, Wi-Fi networks, the numbers of cards, the electrician's settings, and the scheduler
+  and cards of firmware 60 are made after go-e's
   own lists and what other owners have seen. They have not been tried on a real charger.
 - If Home Assistant restarts, or the settings are changed, while a full car is still connected, and the charger waits for its next
   hour, the status is *Waiting for cheaper power* until the charger offers power again.

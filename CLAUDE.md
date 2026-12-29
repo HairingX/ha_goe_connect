@@ -8,6 +8,8 @@ The Home Assistant integration for go-e EV chargers, built on the library `goe_c
   there needs only its name and icon here. What most owners use is enabled; the rest is disabled
   until its owner enables it. Nothing the charger has is left out in silence: the README says what
   cannot be set, and why.
+- What protects lives or the grid, `installer` in the library, gets controls only after its user has
+  chosen *Installer* and confirmed to be an electrician. Everyone can see how it is set.
 - A control shows what the charger says after it was set, never what was asked for. What goes
   wrong is an error.
 - What can hold a password is set under Configure. It is no entity and no action, as the recorder

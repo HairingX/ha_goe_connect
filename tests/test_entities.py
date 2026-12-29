@@ -192,6 +192,16 @@ async def test_a_moment_stays_the_same_while_the_charger_speaks_of_the_same(
 
 
 @pytest.mark.usefixtures("every_entity_enabled")
+async def test_a_long_text_from_the_charger_is_cut_to_what_home_assistant_takes(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger, later: Later,
+) -> None:
+    charger.values["cle"] = "e" * 400
+    await later()
+    assert state(hass, "sensor.charger_cloud_error").state == "e" * 255
+
+
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_each_charger_has_its_own_moments(
     hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
     charger: SimulatedCharger,
@@ -218,7 +228,7 @@ async def test_every_value_the_charger_has_has_an_entity(
              er.async_entries_for_config_entry(er.async_get(hass), loaded.entry_id)}
     described = {each.name for each in (
         *NUMBERS, *SWITCHES, *CHOICES, *TIMES, *TEXTS, *ACTIONS, *DETAILS)
-        if each.exists(charger.values)}
+        if each.exists(charger.values) and not getattr(each, "installer", False)}
     assert described - found == set()
     # One for each firmware version and scheduler this charger does not have.
     assert "tamper_protection" not in found and "activation_timeout" not in found

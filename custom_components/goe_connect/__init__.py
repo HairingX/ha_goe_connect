@@ -16,10 +16,11 @@ from .binary_sensor import BINARY_SENSORS
 from .button import BUTTON_DESCRIPTIONS
 from .const import DOMAIN
 from .coordinator import GoeConfigEntry, GoeCoordinator
+from .entity import offered
 from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
-from .select import SELECT_DESCRIPTIONS
+from .select import CAR, SELECT_DESCRIPTIONS
 from .sensor import SENSORS
 from .services import async_setup_services
 from .switch import SWITCH_DESCRIPTIONS
@@ -31,7 +32,7 @@ DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
     Platform.BINARY_SENSOR: BINARY_SENSORS,
     Platform.BUTTON: BUTTON_DESCRIPTIONS,
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
-    Platform.SELECT: SELECT_DESCRIPTIONS,
+    Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
     Platform.SENSOR: SENSORS,
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,
@@ -58,16 +59,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _remove_unknown_entities(hass, entry)
+    entry.async_on_unload(entry.add_update_listener(_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
+async def _reload(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
+    """Set the charger up anew when its settings or its owner's cars have changed."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 def _remove_unknown_entities(hass: HomeAssistant, entry: GoeConfigEntry) -> None:
-    """Remove the entities this version no longer has, which would stay as unavailable."""
+    """Remove the entities that are no longer had, which would stay as unavailable: what this version
+    does not know, and what only an electrician is offered."""
     registry = er.async_get(hass)
     for found in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = found.unique_id.removeprefix(f"{entry.runtime_data.serial}_")
-        if key not in {each.key for each in DESCRIBED[Platform(found.domain)]}:
+        kept = {each.key for each in DESCRIBED[Platform(found.domain)]
+                if (setting := getattr(each, "setting", None)) is None or offered(entry, setting)}
+        if key not in kept:
             registry.async_remove(found.entity_id)
 
 

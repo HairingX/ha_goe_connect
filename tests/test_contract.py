@@ -19,6 +19,7 @@ import goe_connect
 import pytest
 import yaml
 from goe_connect import (
+    CARS,
     CHOICES,
     DETAILS,
     PRIVATE_TEXTS,
@@ -30,6 +31,7 @@ from homeassistant.const import __version__ as HA_VERSION
 from packaging.version import Version
 
 from custom_components.goe_connect import DESCRIBED
+from custom_components.goe_connect.config_flow import CAR_SCHEMA
 
 INTEGRATION = Path(__file__).parents[1] / "custom_components" / "goe_connect"
 REPOSITORY = INTEGRATION.parents[1]
@@ -155,6 +157,7 @@ def test_every_state_the_library_knows_is_named(
 
 def test_every_choice_is_named() -> None:
     names = _translations("en")["entity"]
+    assert set(names["select"]["car"]["state"]) == {each.name for each in CARS}
     for setting in CHOICES:
         assert set(names["select"][setting.name]["state"]) == set(setting.choices), setting.name
     for detail in DETAILS:
@@ -190,6 +193,12 @@ def test_every_reason_a_value_is_refused_for_is_explained() -> None:
     assert {"out_of_range", "not_whole", "wrong_form", "not_there"} < reasons
     assert reasons < set(english["exceptions"])
     assert {"wrong_form", "too_long", "refused", "not_taken"} < set(english["options"]["error"])
+
+
+def test_every_field_of_a_car_is_named() -> None:
+    steps = _translations("en")["config_subentries"]["car"]["step"]
+    fields = {str(key) for key in CAR_SCHEMA.schema}
+    assert set(steps["user"]["data"]) == set(steps["reconfigure"]["data"]) == fields
 
 
 def test_every_connection_and_field_of_an_action_is_named() -> None:

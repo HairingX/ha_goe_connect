@@ -130,6 +130,78 @@
       "failsafe_countdown": {
         "default": "mdi:timer-outline"
       },
+      "wifi_channel": {
+        "default": "mdi:wifi"
+      },
+      "wifi_bandwidth": {
+        "default": "mdi:wifi"
+      },
+      "networks_in_reach": {
+        "default": "mdi:wifi-marker"
+      },
+      "controllers_found": {
+        "default": "mdi:magnify"
+      },
+      "network_route": {
+        "default": "mdi:routes"
+      },
+      "solar_data_source": {
+        "default": "mdi:solar-power"
+      },
+      "mqtt_error": {
+        "default": "mdi:broadcast-off"
+      },
+      "ocpp_error": {
+        "default": "mdi:server-network-off"
+      },
+      "cloud_error": {
+        "default": "mdi:cloud-alert-outline"
+      },
+      "solar_current_change": {
+        "default": "mdi:solar-power"
+      },
+      "solar_power_change": {
+        "default": "mdi:solar-power"
+      },
+      "size": {
+        "default": "mdi:ev-station"
+      },
+      "wifi_searched": {
+        "default": "mdi:wifi-refresh"
+      },
+      "solar_calculated": {
+        "default": "mdi:solar-power"
+      },
+      "solar_surplus_calculated": {
+        "default": "mdi:solar-power"
+      },
+      "solar_data_received": {
+        "default": "mdi:solar-power"
+      },
+      "phase_switch_wished": {
+        "default": "mdi:sine-wave"
+      },
+      "mqtt_connected_since": {
+        "default": "mdi:broadcast"
+      },
+      "mqtt_failed": {
+        "default": "mdi:broadcast-off"
+      },
+      "ocpp_connected_since": {
+        "default": "mdi:server-network"
+      },
+      "ocpp_accepted_since": {
+        "default": "mdi:server-network"
+      },
+      "ocpp_transaction_ended": {
+        "default": "mdi:server-network"
+      },
+      "ocpp_failed": {
+        "default": "mdi:server-network-off"
+      },
+      "controller_searched": {
+        "default": "mdi:magnify"
+      },
       "average_power": {
         "default": "mdi:chart-line"
       },
@@ -276,6 +348,12 @@
       },
       "under_frequency_mode": {
         "default": "mdi:sine-wave"
+      },
+      "wifi_connecting": {
+        "default": "mdi:wifi-sync"
+      },
+      "internet_time_status": {
+        "default": "mdi:clock-check-outline"
       }
     },
     "update": {
@@ -284,6 +362,36 @@
       }
     },
     "number": {
+      "reconnection_highest_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "reconnection_lowest_frequency": {
+        "default": "mdi:sine-wave"
+      },
+      "under_frequency_start": {
+        "default": "mdi:sine-wave"
+      },
+      "under_frequency_stop": {
+        "default": "mdi:sine-wave"
+      },
+      "reconnection_highest_voltage": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "reconnection_lowest_voltage": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "under_voltage_threshold": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "reconnection_time": {
+        "default": "mdi:timer-outline"
+      },
+      "under_voltage_time": {
+        "default": "mdi:timer-outline"
+      },
+      "slow_start_rate": {
+        "default": "mdi:trending-up"
+      },
       "energy_to_charge": {
         "default": "mdi:battery-arrow-up-outline"
       },
@@ -421,6 +529,42 @@
       }
     },
     "switch": {
+      "ground_check": {
+        "default": "mdi:earth"
+      },
+      "under_frequency_control": {
+        "default": "mdi:sine-wave"
+      },
+      "under_voltage_control": {
+        "default": "mdi:flash-triangle-outline"
+      },
+      "slow_start": {
+        "default": "mdi:trending-up"
+      },
+      "grid_protected": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "input_protected": {
+        "default": "mdi:shield-lock-outline"
+      },
+      "local_api": {
+        "default": "mdi:api"
+      },
+      "local_api_over_wifi": {
+        "default": "mdi:api"
+      },
+      "local_api_login": {
+        "default": "mdi:lock-outline"
+      },
+      "wifi_enabled": {
+        "default": "mdi:wifi"
+      },
+      "cloud_api": {
+        "default": "mdi:cloud-key-outline"
+      },
+      "controller_search": {
+        "default": "mdi:magnify"
+      },
       "flexible_prices": {
         "default": "mdi:cash-clock"
       },
@@ -582,6 +726,12 @@
       "phase_order": {
         "default": "mdi:sine-wave"
       },
+      "under_frequency_mode": {
+        "default": "mdi:sine-wave"
+      },
+      "car": {
+        "default": "mdi:car-electric"
+      },
       "summer_time": {
         "default": "mdi:sun-clock-outline"
       },
@@ -643,11 +793,11 @@
       }
     },
     "text": {
+      "hotspot_name": {
+        "default": "mdi:access-point"
+      },
       "name": {
         "default": "mdi:rename-outline"
-      },
-      "car_type": {
-        "default": "mdi:car-electric"
       },
       "time_zone_name": {
         "default": "mdi:map-clock-outline"

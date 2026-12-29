@@ -18,3 +18,6 @@ EVENTS_KEPT: Final = 50
 """How many changes and errors are kept until Home Assistant restarts."""
 FIRMWARES_KEPT: Final = 10
 """How many new firmwares are kept with what they changed."""
+
+CONF_INSTALLER: Final = "installer"
+"""Whether what is for the electrician only can be set."""
