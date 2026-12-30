@@ -127,6 +127,9 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         self._again = False
         """Whether the charger changed while the change before it was being shown."""
         self._was_live = False
+        self._asked_for: tuple[bool, int] | None = None
+        """The live connection, as `_connection` tells it, that the charger was last asked for:
+        it is asked once when the connection comes or goes, not for each message of it."""
         self._shown = 0
         """How many readings the live connection has given: one of them is newer than what was
         asked for before it came."""
@@ -232,11 +235,20 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
                 else:
                     self._shown += 1
                     self.async_set_updated_data(reading)
-            else:
-                # Read it now, which also finds out whether a new connection can be read from,
-                # and from then on at the interval.
+            elif (seen := self._connection()) != self._asked_for:
+                # The connection came or went. Read the charger now, which also finds out
+                # whether a new connection can be read from, and from then on at the interval.
+                self._asked_for = seen
                 await self.async_refresh()
+            # Else it is a message of a connection that is not read from. The charger sends one
+            # a second, and is not asked that often: it is read at the interval.
             again = self._again
+
+    def _connection(self) -> tuple[bool, int]:
+        """Whether the live connection has every value now, and which connection it is."""
+        live = self.live
+        assert live is not None  # Only a live connection is heard.
+        return live.ready, live.connections
 
     async def _ask_instead(self, why: str) -> None:
         """After a live reading that failed: ask the charger now, and from then on at the
