@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
-from goe_connect import CARS
+from goe_connect import CARS, LiveClient
 from goe_connect.testing import SimulatedCharger
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -14,7 +16,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.goe_connect.const import DOMAIN
 
-from .conftest import Later, state
+from .conftest import CONNECTION, Later, state, until
 
 
 @pytest.fixture(autouse=True)
@@ -249,6 +251,116 @@ async def test_a_finished_firmware_is_installed(
     await _call(hass, "update.install", "update.charger_firmware")
     assert config_entry.runtime_data.update_interval == interval
     assert state(hass, "update.charger_firmware").state == "off"
+
+
+async def test_a_charger_is_not_followed_while_it_installs_a_firmware(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    """What it sent last is not what it is meanwhile."""
+    charger.values["fwv"] = "57.1"
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    coordinator = followed_entry.runtime_data
+    seen: list[tuple[str, str, bool, int]] = []
+    real = charger.was_set.append
+
+    class Installs(list[tuple[str, object]]):
+        """The charger runs the firmware as soon as it is told."""
+
+        def append(self, item: tuple[str, object]) -> None:
+            real(item)
+            seen.append((state(hass, "sensor.charger_total_energy").state, state(hass, "update.charger_firmware").state,
+                         coordinator.live.ready, charger.open_connections))
+            charger.values["fwv"] = item[1]
+
+    charger.was_set = Installs()
+    await hass.services.async_call(
+        "update", "install", {"entity_id": "update.charger_firmware"}, blocking=True)
+    assert seen == [(STATE_UNAVAILABLE, "on", False, 0)]
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    assert state(hass, "sensor.charger_total_energy").state == "3041.04"
+    assert state(hass, "update.charger_firmware").state == "off"
+    assert charger.connections == 2
+    assert "a firmware is being installed" in [
+        event.get("error") for event in coordinator.events.all()]
+
+
+@pytest.mark.parametrize("how", ["not_taken", "refused"])
+async def test_a_charger_is_followed_again_after_an_install_that_fails(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch, how: str,
+) -> None:
+    charger.values["fwv"] = "57.1"
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    coordinator = followed_entry.runtime_data
+    if how == "refused":
+        charger.refuses = {"oct": "not now"}
+    else:
+        # It says yes, and goes on running the firmware it has.
+        charger.ignores = {"oct"}
+    with pytest.raises(HomeAssistantError) as raised:
+        await hass.services.async_call(
+            "update", "install", {"entity_id": "update.charger_firmware"}, blocking=True)
+    assert raised.value.translation_key == how
+    assert not coordinator.installing
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    assert state(hass, "sensor.charger_total_energy").state == "3041.04"
+    assert state(hass, "update.charger_firmware").state == "on"
+    assert (charger.connections, charger.open_connections) == (2, 1)
+    assert coordinator.update_interval is None
+
+
+async def test_a_connection_that_is_being_made_is_not_made_while_a_firmware_installs(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    charger.values["fwv"] = "57.1"
+    start, go_on = LiveClient.start, asyncio.Event()
+    started: list[None] = []
+
+    async def slowly(self: LiveClient) -> None:
+        if not go_on.is_set():
+            started.append(None)
+            await go_on.wait()
+        await start(self)
+
+    monkeypatch.setattr(LiveClient, "start", slowly)
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: started == [None])
+    coordinator = followed_entry.runtime_data
+    connecting = coordinator._connecting
+    assert connecting is not None and not connecting.done()
+    seen: list[tuple[bool, int]] = []
+    real = charger.was_set.append
+
+    class Installs(list[tuple[str, object]]):
+        """The charger runs the firmware once the connection that was being made could have
+        been made."""
+
+        def append(self, item: tuple[str, object]) -> None:
+            real(item)
+            seen.append((connecting.cancelled(), charger.connections))
+            charger.values["fwv"] = item[1]
+
+    charger.was_set = Installs()
+
+    async def meanwhile() -> None:
+        # One that was asked for just before the installing began does nothing either.
+        await until(lambda: coordinator.installing)
+        go_on.set()
+        await coordinator._connect(coordinator.live)
+
+    beside = hass.async_create_task(meanwhile())
+    await hass.services.async_call(
+        "update", "install", {"entity_id": "update.charger_firmware"}, blocking=True)
+    await beside
+    assert seen == [(True, 0)]
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    assert charger.connections == 1
 
 
 RULE = {"number": 1, "days": ["sunday", "monday"], "begin": "22:00", "end": "05:30:00",

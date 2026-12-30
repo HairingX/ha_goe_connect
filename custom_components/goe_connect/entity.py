@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from abc import abstractmethod
 from collections.abc import Callable, Iterable
+from functools import cache
 
 from goe_connect import Reading, Setting
 from homeassistant.const import EntityCategory
@@ -18,6 +19,16 @@ from .coordinator import GoeConfigEntry, GoeCoordinator
 
 
 NUMBERED = re.compile(r"(card|phase|phase_mapping|power_factor|button_current)_(\d+|l\d|n)(_\w+)?")
+
+
+SHOWN = "_attr_"
+"""What the name of a value starts with that Home Assistant reads from an entity."""
+
+
+@cache
+def _declared(kind: type[Entity]) -> frozenset[str]:
+    """The names of the values an entity of this kind can show."""
+    return frozenset(name for name in dir(kind) if name.startswith(SHOWN))
 
 
 def numbered(name: str) -> tuple[str, dict[str, str]]:
@@ -71,6 +82,9 @@ class GoeEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+    shown_while_installing = False
+    """Whether the entity stays available while a firmware is installed, when the charger is
+    neither read nor followed."""
 
     def __init__(self, coordinator: GoeCoordinator, description: EntityDescription) -> None:
         """The entity `description` tells of, named by its translation key."""
@@ -102,8 +116,20 @@ class GoeEntity(Entity):
 
     @callback
     def _updated(self) -> None:
+        before = self._shown()
         # An old reading is never shown as the charger's present one.
-        self._attr_available = self.coordinator.last_update_success
+        self._attr_available = self.coordinator.last_update_success and (
+            self.shown_while_installing or not self.coordinator.installing)
         if self._attr_available:
             self.show(self.coordinator.data)
+        # A followed charger sends each change by itself, so most of them are not about this
+        # entity. A charger that was asked has answered for every one of them.
+        if self.coordinator.charger.live and self._shown() == before:
+            return
         self.async_write_ha_state()
+
+    def _shown(self) -> dict[str, object]:
+        """Every value of this entity that Home Assistant reads when its state is written."""
+        # Some are kept on the entity itself, the others where its kind declares them.
+        names = _declared(type(self)) | {name for name in vars(self) if name.startswith(SHOWN)}
+        return {name: getattr(self, name, None) for name in names}

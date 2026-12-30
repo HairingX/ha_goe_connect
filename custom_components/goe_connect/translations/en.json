@@ -6,23 +6,47 @@
         "title": "Add a go-e charger",
         "description": "Adding the charger changes nothing on it.",
         "data": {
-          "host": "Address"
+          "host": "Address",
+          "password": "Password"
         },
         "data_description": {
-          "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app."
+          "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app.",
+          "password": "Optional. The password you have set for the charger in go-e's app. With it Home Assistant gets every change the moment it happens. Without it the charger is asked every {interval} seconds."
         }
       },
       "discovery_confirm": {
         "title": "Add {name}",
-        "description": "A go-e charger was found at {host}. Do you want to add it?"
-      },
-      "reconfigure": {
-        "title": "Change the charger's address",
+        "description": "A go-e charger was found at {host}. Do you want to add it?",
         "data": {
-          "host": "Address"
+          "password": "Password"
         },
         "data_description": {
-          "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app."
+          "password": "Optional. The password you have set for the charger in go-e's app. With it Home Assistant gets every change the moment it happens. Without it the charger is asked every {interval} seconds."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the charger's address or password",
+        "data": {
+          "host": "Address",
+          "password": "Password",
+          "remove_password": "Remove the stored password"
+        },
+        "data_description": {
+          "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app.",
+          "password": "The password you have set for the charger in go-e's app. With it Home Assistant gets every change the moment it happens. A password that is stored already is not shown here: leave the field empty to keep it.",
+          "remove_password": "Go on without instant values: the charger is then asked every {interval} seconds."
+        }
+      },
+      "reauth_confirm": {
+        "title": "The charger did not take the password",
+        "description": "The charger no longer takes the password Home Assistant has for it, so its values no longer come at once. Meanwhile it is asked every {interval} seconds.",
+        "data": {
+          "password": "Password",
+          "remove_password": "Remove the stored password"
+        },
+        "data_description": {
+          "password": "The password that is set for the charger in go-e's app. Leave the field empty to try the stored password once more.",
+          "remove_password": "Go on without instant values: the charger is then asked every {interval} seconds."
         }
       }
     },
@@ -30,11 +54,17 @@
       "invalid_host": "Write the charger's address.",
       "cannot_connect": "Nothing answers at this address. Check that the charger is on, and on the same network.",
       "no_values": "The device answers, but gives no values. Switch the local HTTP API v2 on in go-e's app.",
-      "not_a_charger": "Something of go-e's may answer here, but it is not a charger we know, or it does not say what it is."
+      "not_a_charger": "Something of go-e's may answer here, but it is not a charger we know, or it does not say what it is.",
+      "wrong_password": "The charger does not take this password.",
+      "live_cannot_connect": "The charger answers, but the live connection for instant values could not be made. Try again, or go on without instant values: leave the password empty, or tick \"Remove the stored password\" when one is stored.",
+      "live_unexpected": "The live connection for instant values failed in a way that was not expected; the log tells more. To go on without instant values, leave the password empty, or tick \"Remove the stored password\" when one is stored.",
+      "no_password_asked": "The charger does not ask for a password, so none can be checked and none is stored. Leave the field empty.",
+      "password_and_remove": "Either write a password or remove the stored one, not both."
     },
     "abort": {
       "already_configured": "This charger is already added.",
-      "reconfigure_successful": "The address is changed.",
+      "reconfigure_successful": "The change is saved.",
+      "reauth_successful": "The change is saved.",
       "other_charger": "Another charger answers at this address.",
       "cannot_connect": "The charger does not answer.",
       "invalid_host": "The charger gave no address.",
@@ -364,6 +394,13 @@
       },
       "restarts": {
         "name": "Restarts"
+      },
+      "connection": {
+        "name": "Connection",
+        "state": {
+          "live": "Live",
+          "polling": "Polling"
+        }
       },
       "phase_power": {
         "name": "Power L{phase}"

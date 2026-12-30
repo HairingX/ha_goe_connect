@@ -58,7 +58,9 @@ async def test_a_lost_charger_is_unavailable_and_logged_once(
         await later()
     assert state(hass, STATUS).state == STATE_UNAVAILABLE
     assert state(hass, "sensor.charger_total_energy").state == STATE_UNAVAILABLE
-    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    # Only the integration's own: others log by the clock, which the test moves.
+    errors = [r for r in caplog.records
+              if r.levelno == logging.ERROR and r.name.startswith("custom_components.goe_connect")]
     assert len(errors) == 1 and "gives no values" in errors[0].getMessage()
     charger.answer = None
     await later()

@@ -40,6 +40,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
+from .const import LIVE, POLLING
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import GoeEntity, add_those_found, numbered
 
@@ -343,6 +344,15 @@ def _detail(detail: Detail) -> GoeSensorDescription:
     )
 
 
+CONNECTION = SensorEntityDescription(
+    key="connection",
+    translation_key="connection",
+    device_class=SensorDeviceClass.ENUM,
+    options=[LIVE, POLLING],
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+"""How the charger is followed now: as it sends its values, or by asking it."""
+
 SENSORS = (
     *STATUS_AND_PLAN,
     *MEASURED,
@@ -360,6 +370,20 @@ async def async_setup_entry(
     """Add the sensors this charger has."""
     add_those_found(entry, async_add_entities, SENSORS,
                     lambda sensor, reading: sensor.exists(reading), GoeSensor)
+    async_add_entities([GoeConnectionSensor(entry.runtime_data)])
+
+
+class GoeConnectionSensor(GoeEntity, SensorEntity):
+    """How the charger is followed now."""
+
+    def __init__(self, coordinator: GoeCoordinator) -> None:
+        """The sensor of the coordinator's connection."""
+        super().__init__(coordinator, CONNECTION)
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over how the reading came."""
+        self._attr_native_value = LIVE if self.coordinator.charger.live else POLLING
 
 
 class GoeSensor(GoeEntity, SensorEntity):

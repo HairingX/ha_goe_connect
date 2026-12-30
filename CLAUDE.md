@@ -17,6 +17,9 @@ The Home Assistant integration for go-e EV chargers, built on the library `goe_c
 - What a value means, what the charger is doing and what is private are decided in the library. The
   integration shows it; it calculates nothing of its own.
 - The charger's plan is shown as the charger gives it. Never fill a gap in it with a guess.
+- With the charger's password it is followed over the library's live connection, and not asked.
+  Without it, and while that connection is down, it is read at the interval. A password that is not
+  taken never stops the readings: it starts the reauthentication.
 - When the charger does not answer, every entity is unavailable. The last reading is never shown
   as the present one: an old meter reading makes Home Assistant count the whole meter again.
 - Private Home Assistant methods and names are not used.

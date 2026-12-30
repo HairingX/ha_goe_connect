@@ -12,12 +12,19 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.goe_connect import diagnostics
 from custom_components.goe_connect.const import DOMAIN
 from custom_components.goe_connect.diagnostics import async_get_config_entry_diagnostics
 from custom_components.goe_connect.history import Events, async_remove_history
 from custom_components.goe_connect.mapping import async_add_note
 
-from .conftest import SERIAL, Later
+from .conftest import PASSWORD, SERIAL, Later, until
+
+
+@pytest.fixture(autouse=True)
+def compared_again_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The two connections are compared twice without the seconds between."""
+    monkeypatch.setattr(diagnostics, "COMPARE_AGAIN", 0)
 
 
 async def _file(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
@@ -41,6 +48,101 @@ async def test_it_holds_every_value_and_how_it_is_understood(
         "slots": ["2026-12-29T02:00:00+00:00"],
         "slot_length": 3600.0, "made_at": "2026-12-28T19:12:24+00:00"}
     assert found["mapping"] == []
+
+
+async def test_it_tells_how_a_charger_that_is_asked_is_followed(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    assert (await _file(hass, loaded))["connection"] == {
+        "kind": "polling", "password_given": False, "not_live_because": "no password is given"}
+
+
+async def test_it_tells_what_the_live_connection_does_and_never_the_password(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    live = followed.runtime_data.live
+    await charger.push({"zzz": 1})
+    await charger.send(json.dumps({"type": "deltaStatus", "status": {"only_sent": 1}}))
+    await charger.send("no json")
+    await until(lambda: live.not_understood == 1)
+    charger.values["only_answered"] = 1
+    found = await _file(hass, followed)
+    assert found["entry"]["data"] == {"host": "**REDACTED**", "password": "**REDACTED**"}
+    assert PASSWORD not in json.dumps(found)
+    told = found["connection"]
+    assert told.pop("longest_silence") >= 0
+    assert told == {
+        "kind": "live", "password_given": True, "password_refused": False,
+        "not_live_because": None, "connected": True, "connections": 1, "lacks": [],
+        "did_not_send": [], "sent_late": [],
+        "frames_not_understood": 1,
+        "writes_answered": 0, "writes_answered_around": 0, "writes_unanswered": 0,
+        "full_status": sorted(set(charger.values) - {"zzz", "only_answered"}),
+        "only_over_http": ["only_answered"],
+        "only_live": ["only_sent"],
+        "live_but_not_in_the_full_status": ["only_sent", "zzz"],
+        "differs_from_http_both_times": [],
+    }
+
+
+async def test_it_names_the_values_the_live_connection_was_not_told_of(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not their values. One that differs once changed between the two readings."""
+    charger.values |= {"eto": 5, "amp": 7}
+    waited: list[float] = []
+
+    async def meanwhile(seconds: float) -> None:
+        waited.append(seconds)
+        await charger.push({"amp": 7})
+        await until(lambda: followed.runtime_data.data.values["amp"] == 7)
+
+    monkeypatch.setattr(diagnostics, "COMPARE_AGAIN", 3.0)
+    monkeypatch.setattr(diagnostics, "sleep", meanwhile)
+    told = (await _file(hass, followed))["connection"]
+    assert told["differs_from_http_both_times"] == ["eto"]
+    assert waited == [3.0]
+
+
+async def test_it_says_so_when_the_charger_cannot_be_compared_again(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def meanwhile(seconds: float) -> None:
+        charger.answer = (503, "")
+
+    monkeypatch.setattr(diagnostics, "sleep", meanwhile)
+    told = (await _file(hass, followed))["connection"]
+    assert told["differs_from_http_both_times"].startswith("ResponseError")
+    assert told["only_over_http"] == []
+
+
+async def test_it_tells_why_a_live_connection_is_not_read_from(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    charger.live_lacks = {"eto", "acs"}
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: followed_entry.runtime_data.charger.live_lacks != ())
+    await hass.async_block_till_done(wait_background_tasks=True)
+    told = (await _file(hass, followed_entry))["connection"]
+    assert (told["kind"], told["connected"], told["lacks"]) == ("polling", True, ["acs", "eto"])
+    assert told["not_live_because"] == "it lacks values that HTTP gives: acs, eto"
+    assert told["only_over_http"] == ["acs", "eto"]
+
+
+async def test_it_compares_nothing_while_the_live_connection_is_down(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    charger.takes_connections = False
+    await charger.drop()
+    await until(lambda: not followed.runtime_data.live.ready)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    told = (await _file(hass, followed))["connection"]
+    assert (told["kind"], told["password_given"]) == ("polling", True)
+    assert "only_over_http" not in told
+    assert followed.runtime_data.events.all()[-1]["what"] == "live connection"
 
 
 async def test_nothing_private_is_in_it(
