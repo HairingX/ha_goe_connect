@@ -80,7 +80,7 @@ class TestWhatThePriceAreaIs:
     ) -> None:
         assert bundled_tariffs().get(240) is not None
         for entity_id in (LIMIT, PRICE):
-            assert state(hass, entity_id).attributes["unit_of_measurement"] == "öre/kWh"
+            assert state(hass, entity_id).attributes["unit_of_measurement"] == "øre/kWh"
 
     @pytest.mark.usefixtures("every_entity_enabled")
     async def test_the_unit_follows_the_tariff_the_charger_is_set_to(

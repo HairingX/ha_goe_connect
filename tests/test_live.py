@@ -93,19 +93,27 @@ async def test_a_setting_the_charger_does_not_send_is_shown_as_it_is(
     # The time stands still here, so nothing can be slept through.
     monkeypatch.setattr("goe_connect._charger.LOOK_AGAIN", 0.0)
     monkeypatch.setattr("goe_connect._charger.TAKES", 0.01)
+    # The tests ask for the seldom values each time; here it matters that it is every half minute.
+    monkeypatch.setattr("goe_connect._charger.MORE_EVERY", 30.0)
     charger.tells_changes = False
     await hass.services.async_call(
         "number", "set_value", {"entity_id": "number.charger_charging_current", "value": 10},
         blocking=True)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert state(hass, "number.charger_charging_current").state == "10.0"
-    # A connection that did not send one change is not trusted with the next.
-    assert state(hass, CONNECTION).state == "polling"
-    assert followed.runtime_data.not_live_because == (
-        "it is not read from: did not have a change of: amp")
+    # That value is asked for from now on. The rest is still what the charger sends.
+    assert state(hass, CONNECTION).state == "live"
+    assert followed.runtime_data.charger.live_differs == ("amp",)
+    assert followed.runtime_data.not_live_because is None
+    asked = list(charger.asked)
+    charger.tells_changes = True
+    await charger.push({"eto": 2_000_000})
+    await until(lambda: state(hass, ENERGY).state == "2000.0")
+    assert state(hass, "number.charger_charging_current").state == "10.0"
+    assert charger.asked == asked
 
 
-async def test_a_change_the_charger_did_not_send_is_found_and_the_charger_is_asked(
+async def test_a_change_the_charger_did_not_send_is_found_and_that_value_is_asked_for(
     hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -124,9 +132,64 @@ async def test_a_change_the_charger_did_not_send_is_found_and_the_charger_is_ask
     assert (state(hass, ENERGY).state, state(hass, CONNECTION).state) == ("3041.04", "live")
     await charger.push({"amp": 8})
     await until(lambda: state(hass, ENERGY).state == "2000.0")
-    assert state(hass, CONNECTION).state == "polling"
+    assert state(hass, CONNECTION).state == "live"
     assert coordinator.charger.live_differs == ("eto",)
+    assert coordinator.not_live_because is None
+
+
+async def test_a_connection_that_leaves_out_many_changes_is_not_read_from(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("goe_connect._charger.CROSS_CHECK_EVERY", 0.0)
+    monkeypatch.setattr("goe_connect._charger.CHECK_AGAIN", 0.0)
+    monkeypatch.setattr("goe_connect._charger.NOT_PUSHED_AT_MOST", 0)
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    coordinator = followed_entry.runtime_data
+    await until(lambda: coordinator.charger.live)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    charger.values["eto"] = 2_000_000
+    await charger.push({"amp": 7})
+    await until(lambda: state(hass, "number.charger_charging_current").state == "7.0")
+    await charger.push({"amp": 8})
+    await until(lambda: state(hass, ENERGY).state == "2000.0")
+    assert state(hass, CONNECTION).state == "polling"
     assert coordinator.not_live_because == "it is not read from: did not have a change of: eto"
+
+
+async def test_a_connection_that_is_not_read_from_does_not_make_each_message_a_request(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger, later: Later
+) -> None:
+    """The charger sends a message a second. Seen 2026-12-30: each of them asked the charger over
+    HTTP, for 20 minutes, until its web server reset every connection."""
+    charger.live_lacks = {"acs"}
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    coordinator = followed_entry.runtime_data
+    await until(lambda: coordinator.charger.live_lacks == ("acs",))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state(hass, CONNECTION).state == "polling"
+    asked = list(charger.asked)
+    for energy in range(2_000_000, 2_000_020):
+        await charger.push({"eto": energy})
+    await until(lambda: coordinator.live._values["eto"] == 2_000_019)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # None of them was shown, and none of them asked the charger.
+    assert (charger.asked, state(hass, ENERGY).state) == (asked, "3041.04")
+    # It is read at the interval.
+    await later()
+    assert state(hass, ENERGY).state == "2000.019"
+    assert len(charger.asked) > len(asked)
+    # A connection that is made anew is compared again, and read from when it is fit.
+    charger.live_lacks = set()
+    await charger.drop()
+    # The pause before it connects anew starts when it has seen the connection end.
+    await until(lambda: not coordinator.live.ready)
+    await later()
+    await until(lambda: coordinator.charger.live)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state(hass, CONNECTION).state == "live"
 
 
 async def test_changes_that_come_while_one_is_being_shown_are_not_lost(

@@ -82,7 +82,7 @@ country, the supplier, and the tariff. The charger is set to it when you have ch
 | Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
 | Ready by | The time of day the car must be ready, in Daily Trip |
 | Energy to charge | How much to charge by then, in Daily Trip |
-| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is on the charger's own price without tariffs and tax, in the unit of your electricity tariff as go-e's app shows it: öre/kWh, ct/kWh or p/kWh. For a tariff that is not in go-e's list, the unit is the hundredth part of Home Assistant's own currency |
+| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is on the charger's own price without tariffs and tax, in the unit of your electricity tariff as go-e's app shows it: øre/kWh (written öre/kWh for Swedish tariffs), ct/kWh or p/kWh. For a tariff that is not in go-e's list, the unit is the hundredth part of Home Assistant's own currency |
 | Go on below the price limit | Charge more than *Energy to charge* when power is cheap |
 | Charging current | 6 A up to the highest the charger is made for and set to allow |
 | Start or stop by hand | Overrules the mode, but not the access: when a card is required, press *Activate charging* first. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
@@ -314,9 +314,13 @@ The live connection is only used when it is fit for it. Each time it is made, wh
 compared with what the charger answers when asked: if it lacks a value, or its values cannot be
 read, the charger is asked every 10 seconds as without a password, *Connection* stays *Polling*,
 and the diagnostics tell why. While it is used, the two are compared again every 5 minutes, and
-a setting you change is seen to show in it: a connection that did not send a change is not used
-any more until it is made anew, so a value cannot stay old for long. Setting the charger up never waits for the live connection: it is
-read first, and followed from when the connection is there.
+a setting you change is seen to show in it. A value the connection did not send a change of is
+asked for every half minute from then on, until the connection is made anew, so a value cannot
+stay old for long; everything else still comes live. The diagnostics name such values under
+`did_not_send`. A connection that leaves out more than 5 values is not used at all. While a
+connection is not used, the charger is asked at the interval only, never for each message it
+sends. Setting the charger up never waits for the live connection: it is read first, and followed
+from when the connection is there.
 
 The charger itself has only a number for its electricity tariff. The country, the supplier, the
 tariff and the unit of the prices come from the list of tariffs go-e publishes for its app. A copy
@@ -363,7 +367,7 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
 | "The charger does not take this password" | Write the password that is set for the charger in go-e's app, or leave the field empty: the charger is then read every 10 seconds. |
 | "The charger answers, but the live connection for instant values could not be made" | Close go-e's app and other integrations for the same charger, and try again. To go on without instant values, leave the password empty, or tick *Remove the stored password* when one is stored. An address alone can be changed without the live connection: leave the password empty. |
 | "The charger does not ask for a password" | No password is set on the charger. Leave the field empty, or set a password in go-e's app first. |
-| *Connection* says *Polling* although the password is given | The live connection is down, and is made again by itself, or it lacks values or did not send a change, and is not used. If it stays so, download the diagnostics: `not_live_because` tells why. |
+| *Connection* says *Polling* although the password is given | The live connection is down, and is made again by itself, or it lacks values or left out many changes, and is not used. If it stays so, download the diagnostics: `not_live_because` tells why. |
 
 For anything else, open an [issue](https://github.com/HairingX/ha_goe_connect/issues) and attach the
 diagnostics.
