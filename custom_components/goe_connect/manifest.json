@@ -14,7 +14,7 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/HairingX/ha_goe_connect/issues",
   "loggers": ["goe_connect"],
-  "requirements": ["goe_connect==0.4.0rc3"],
+  "requirements": ["goe_connect==0.4.0rc4"],
   "version": "0.0.0",
   "zeroconf": [
     {
