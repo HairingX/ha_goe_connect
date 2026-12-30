@@ -109,10 +109,36 @@ async def _compared(
     await sleep(COMPARE_AGAIN)
     try:
         again = await asked.read_everything()
-        differing &= _differing(again, await live.read())
+        followed = await live.read()
     except GoeError as err:
         return told | {"differs_from_http_both_times": f"{type(err).__name__}: {err}"}
-    return told | {"differs_from_http_both_times": sorted(differing)}
+    differing &= _differing(again, followed)
+    return told | {
+        "differs_from_http_both_times": sorted(differing),
+        "how_they_differ": {name: _how(again[name], followed[name]) for name in sorted(differing)},
+    }
+
+
+def _how(asked: object, followed: object, where: str = "") -> str:
+    """Where and in what way two values differ: kinds and sizes, never a value or a name in it."""
+    kind, other = type(asked).__name__, type(followed).__name__
+    if kind != other:
+        return f"{where}{kind} over HTTP, {other} live"
+    if isinstance(asked, dict) and isinstance(followed, dict):
+        ours, theirs = cast(dict[str, object], asked), cast(dict[str, object], followed)
+        if set(ours) != set(theirs):
+            return (f"{where}{len(set(ours) - set(theirs))} names only over HTTP, "
+                    f"{len(set(theirs) - set(ours))} only live")
+        place, name = next((place, name) for place, name in enumerate(ours)
+                           if ours[name] != theirs[name])
+        return _how(ours[name], theirs[name], f"{where}name {place} of {len(ours)}, ")
+    if isinstance(asked, list) and isinstance(followed, list):
+        ours_, theirs_ = cast(list[object], asked), cast(list[object], followed)
+        if len(ours_) != len(theirs_):
+            return f"{where}{len(ours_)} items over HTTP, {len(theirs_)} live"
+        place = next(place for place, each in enumerate(ours_) if each != theirs_[place])
+        return _how(ours_[place], theirs_[place], f"{where}item {place} of {len(ours_)}, ")
+    return f"{where}{kind}, another value"
 
 
 async def async_get_config_entry_diagnostics(

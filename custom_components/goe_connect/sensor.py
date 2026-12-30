@@ -42,7 +42,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import LIVE, POLLING
 from .coordinator import GoeConfigEntry, GoeCoordinator
-from .entity import GoeEntity, add_those_found, numbered
+from .entity import GoeEntity, add_those_found, numbered, price_unit
 
 PARALLEL_UPDATES = 0
 
@@ -393,6 +393,8 @@ class GoeSensor(GoeEntity, SensorEntity):
         """The sensor `description` tells of."""
         super().__init__(coordinator, description)
         self._value = description.value
+        if description.key == "present_price":
+            self._attr_native_unit_of_measurement = price_unit(coordinator.hass)
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:

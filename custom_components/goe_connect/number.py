@@ -27,6 +27,7 @@ from .entity import (
     enabled_at_first,
     numbered,
     offered,
+    price_unit,
     setting_category,
 )
 
@@ -60,7 +61,7 @@ def _number(setting: NumberSetting) -> GoeNumberDescription:
         native_unit_of_measurement=setting.unit,
         native_min_value=setting.low,
         native_step=setting.step,
-        entity_category=setting_category(setting.everyday),
+        entity_category=setting_category(setting),
         entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
@@ -87,6 +88,8 @@ class GoeNumber(GoeEntity, NumberEntity):
         """The number `description` tells of."""
         super().__init__(coordinator, description)
         self._setting = description.setting
+        if description.key == "price_limit":
+            self._attr_native_unit_of_measurement = price_unit(coordinator.hass)
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:

@@ -35,7 +35,7 @@ TEXT_DESCRIPTIONS = tuple(
         key=setting.name,
         translation_key=numbered(setting.name)[0],
         translation_placeholders=numbered(setting.name)[1],
-        entity_category=setting_category(setting.everyday),
+        entity_category=setting_category(setting),
         entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )

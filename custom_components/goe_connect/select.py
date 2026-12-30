@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from goe_connect import CARS, CHOICES, ChoiceSetting, Reading, car
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -33,7 +34,7 @@ SELECT_DESCRIPTIONS = tuple(
         key=setting.name,
         translation_key=setting.name,
         options=list(setting.choices),
-        entity_category=setting_category(setting.everyday),
+        entity_category=setting_category(setting),
         entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
@@ -42,7 +43,8 @@ SELECT_DESCRIPTIONS = tuple(
 
 
 CAR = SelectEntityDescription(
-    key="car", translation_key="car", options=[each.name for each in CARS])
+    key="car", translation_key="car", options=[each.name for each in CARS],
+    entity_category=EntityCategory.CONFIG)
 """The car, which sets what that car needs along with it."""
 
 
