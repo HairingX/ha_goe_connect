@@ -289,6 +289,8 @@ you found with *Map the charger*. It also tells
   not, the names of the values whose changes it did not send or sent late, the names of the values
   that only one of the two connections has, and the names of those that differ between the two. For the last, the charger is compared twice, 3 seconds apart, so the
   download takes that much longer.
+- the charger's own list of prices (`price_list`), which it plans by and only sends over the live
+  connection: when it ends tells whether the charger has the next day's prices yet.
 
 Does something stop working after an update of the charger or of Home Assistant? This file is what we
 need to find out why.

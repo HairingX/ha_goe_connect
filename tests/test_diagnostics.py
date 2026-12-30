@@ -86,6 +86,17 @@ async def test_it_tells_what_the_live_connection_does_and_never_the_password(
     }
 
 
+async def test_it_tells_the_list_of_prices_the_charger_only_sends(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    assert "price_list" not in (await _file(hass, followed))["connection"]
+    prices = [{"start": 1798639200, "end": 1798642800, "marketprice": 97.2365036}]
+    await charger.send(json.dumps({"type": "deltaStatus", "status": {"awpl": prices}}))
+    await until(lambda: "awpl" in followed.runtime_data.live._values)
+    told = (await _file(hass, followed))["connection"]
+    assert told["price_list"] == prices and "awpl" in told["only_live"]
+
+
 async def test_it_names_the_values_the_live_connection_was_not_told_of(
     hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
     monkeypatch: pytest.MonkeyPatch,

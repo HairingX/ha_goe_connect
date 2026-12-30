@@ -35,6 +35,9 @@ REDACTED = "**REDACTED**"
 COMPARE_AGAIN = 3.0
 """Seconds between the two times the live connection's values are compared with those asked for:
 a value that differs both times was not sent when it changed."""
+PRICE_LIST = "awpl"
+"""The charger's own list of prices, which it plans by. It only sends it, and does not answer with
+it over HTTP. Prices of a public tariff, so nothing private."""
 IDENTITY = ("serial", "name")
 """What of the state names the charger or its owner."""
 
@@ -91,7 +94,8 @@ def _differing(asked: Mapping[str, object], followed: Mapping[str, object]) -> s
 async def _compared(
     coordinator: GoeCoordinator, asked: Charger, raw: Mapping[str, object]
 ) -> dict[str, Any]:
-    """What the two connections do not agree on, when both are up: names, never a value.
+    """What the two connections do not agree on, when both are up: names, never a value, but
+    for the list of prices the charger only sends.
 
     A value that changes all the time differs once by chance. One that differs twice, some
     seconds apart, is taken to be one whose changes the charger does not send.
@@ -106,6 +110,9 @@ async def _compared(
         "only_live": sorted(names - set(raw)),
         "live_but_not_in_the_full_status": sorted(names - set(live.full_status_keys)),
     }
+    if PRICE_LIST in followed:
+        # As the charger sent it: when it ends tells whether it has the next day's prices yet.
+        told["price_list"] = _plain(followed[PRICE_LIST])
     differing = _differing(raw, followed)
     await sleep(COMPARE_AGAIN)
     try:
