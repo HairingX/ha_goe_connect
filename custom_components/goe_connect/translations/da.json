@@ -56,8 +56,8 @@
       "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen.",
       "not_a_charger": "Der svarer måske noget fra go-e her, men det er ikke en lader, vi kender, eller den siger ikke, hvad den er.",
       "wrong_password": "Laderen tager ikke imod denne adgangskode.",
-      "live_cannot_connect": "Laderen svarer, men den direkte forbindelse til øjeblikkelige værdier kunne ikke oprettes. Prøv igen, eller lad adgangskoden stå tom for at fortsætte uden øjeblikkelige værdier.",
-      "live_unexpected": "Den direkte forbindelse til øjeblikkelige værdier fejlede på en måde, der ikke var ventet; loggen fortæller mere. Lad adgangskoden stå tom for at fortsætte uden øjeblikkelige værdier.",
+      "live_cannot_connect": "Laderen svarer, men den direkte forbindelse til øjeblikkelige værdier kunne ikke oprettes. Prøv igen, eller fortsæt uden øjeblikkelige værdier: lad adgangskoden stå tom, eller sæt hak ved \"Fjern den gemte adgangskode\", hvis der er gemt en.",
+      "live_unexpected": "Den direkte forbindelse til øjeblikkelige værdier fejlede på en måde, der ikke var ventet; loggen fortæller mere. Vil du fortsætte uden øjeblikkelige værdier, så lad adgangskoden stå tom, eller sæt hak ved \"Fjern den gemte adgangskode\", hvis der er gemt en.",
       "no_password_asked": "Laderen beder ikke om en adgangskode, så ingen kan kontrolleres, og ingen bliver gemt. Lad feltet stå tomt.",
       "password_and_remove": "Skriv enten en adgangskode, eller fjern den gemte, ikke begge dele."
     },

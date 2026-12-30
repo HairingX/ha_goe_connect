@@ -56,8 +56,8 @@
       "no_values": "The device answers, but gives no values. Switch the local HTTP API v2 on in go-e's app.",
       "not_a_charger": "Something of go-e's may answer here, but it is not a charger we know, or it does not say what it is.",
       "wrong_password": "The charger does not take this password.",
-      "live_cannot_connect": "The charger answers, but the live connection for instant values could not be made. Try again, or leave the password empty to go on without instant values.",
-      "live_unexpected": "The live connection for instant values failed in a way that was not expected; the log tells more. Leave the password empty to go on without instant values.",
+      "live_cannot_connect": "The charger answers, but the live connection for instant values could not be made. Try again, or go on without instant values: leave the password empty, or tick \"Remove the stored password\" when one is stored.",
+      "live_unexpected": "The live connection for instant values failed in a way that was not expected; the log tells more. To go on without instant values, leave the password empty, or tick \"Remove the stored password\" when one is stored.",
       "no_password_asked": "The charger does not ask for a password, so none can be checked and none is stored. Leave the field empty.",
       "password_and_remove": "Either write a password or remove the stored one, not both."
     },

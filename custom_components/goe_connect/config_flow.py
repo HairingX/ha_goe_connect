@@ -24,7 +24,6 @@ from goe_connect import (
 )
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
-    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
@@ -181,10 +180,12 @@ def _wanted(
     return typed or entry.data.get(CONF_PASSWORD), {}
 
 
-def _followed(entry: GoeConfigEntry, host: str, password: str | None) -> bool:
-    """Whether the entry follows this charger live with this password right now."""
-    return (entry.state is ConfigEntryState.LOADED and entry.runtime_data.charger.live
-            and (entry.data[CONF_HOST], entry.data.get(CONF_PASSWORD)) == (host, password))
+def _typed(user_input: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """What a form that is shown again is filled in with: what was typed, without the password,
+    which is not sent back to the browser."""
+    if user_input is None:
+        return None
+    return {name: value for name, value in user_input.items() if name != CONF_PASSWORD}
 
 
 def choice(options: Sequence[str] | Sequence[dict[str, str]], names: str | None = None) -> Any:
@@ -237,7 +238,7 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = found
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(SCHEMA, _typed(user_input)),
             errors=errors,
             description_placeholders=_asked_every(),
         )
@@ -278,7 +279,8 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
                     data=_entry_data(self._discovered.host, password))
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=self.add_suggested_values_to_schema(PASSWORD_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                PASSWORD_SCHEMA, _typed(user_input)),
             errors=errors,
             description_placeholders={
                 "name": self._discovered.title, "host": self._discovered.host} | _asked_every(),
@@ -300,9 +302,10 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 self._abort_if_unique_id_mismatch(reason="other_charger")
                 password, errors = _wanted(entry, user_input)
-                # A charger that is followed with it already has proven it, and a second
-                # connection is reported to trouble a charger.
-                if not errors and not _followed(entry, found.host, password):
+                # The password the entry has was proven when it was given, and a second
+                # connection is reported to trouble a charger. The address alone can so be
+                # changed while the charger cannot be followed.
+                if not errors and password != entry.data.get(CONF_PASSWORD):
                     errors = await _not_followed(self.hass, found.host, password)
                 if not errors:
                     return self._saved(entry, _entry_data(found.host, password))
@@ -312,7 +315,7 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
                 _with_removal(SCHEMA, entry),
-                user_input if user_input is not None else {CONF_HOST: entry.data[CONF_HOST]}),
+                _typed(user_input) or {CONF_HOST: entry.data[CONF_HOST]}),
             errors=errors,
             description_placeholders=_asked_every(entry),
         )
@@ -338,7 +341,7 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=self.add_suggested_values_to_schema(
-                _with_removal(PASSWORD_SCHEMA, entry), user_input),
+                _with_removal(PASSWORD_SCHEMA, entry), _typed(user_input)),
             errors=errors,
             description_placeholders=_asked_every(entry),
         )
