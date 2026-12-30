@@ -437,6 +437,18 @@
       "temperature": {
         "name": "Temperature {number}"
       },
+      "price_list_until": {
+        "name": "Price list until"
+      },
+      "price_list": {
+        "name": "Price list"
+      },
+      "price_list_updated": {
+        "name": "Price list updated"
+      },
+      "planned_slots": {
+        "name": "Planned slots"
+      },
       "planned_deadline": {
         "name": "Planned deadline"
       },

@@ -14,11 +14,13 @@ from goe_connect import (
     ChargingStatus,
     Detail,
     Kind,
+    Price,
     Reading,
     Reason,
     Tariff,
 )
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -386,8 +388,42 @@ TARIFF_SENSORS = (
 """The country, the supplier and the tariff the charger takes its prices from, as go-e's app
 shows them. The charger has only a number for them; the rest is in go-e's list of tariffs."""
 
+PRICE_LIST_UNTIL = GoeSensorDescription(
+    key="price_list_until",
+    translation_key="price_list_until",
+    device_class=SensorDeviceClass.TIMESTAMP,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    value=lambda reading: prices[-1].end if (prices := reading.prices) else None,
+    exists=lambda reading: reading.prices is not None,
+)
+"""When the last price the charger has ends: it moves a day ahead when the charger gets the next
+day's prices."""
+
+PLANNED_SLOTS = SensorEntityDescription(
+    key="planned_slots",
+    translation_key="planned_slots",
+)
+"""How many hours or quarters the charger has chosen, with each of them as an attribute: the
+planned start and end do not tell which ones between them."""
+
+PRICE_LIST = SensorEntityDescription(
+    key="price_list",
+    translation_key="price_list",
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+"""How many prices the charger has, with the prices themselves as an attribute."""
+
+PRICE_LIST_UPDATED = SensorEntityDescription(
+    key="price_list_updated",
+    translation_key="price_list_updated",
+    device_class=SensorDeviceClass.TIMESTAMP,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+"""When the charger last sent other prices than it had, apart from those that were over."""
+
 SENSORS = (
     *STATUS_AND_PLAN,
+    PRICE_LIST_UNTIL,
     *MEASURED,
     *(sensor for index in range(3) for sensor in _phase(index)),
     *(_temperature(index) for index in range(TEMPERATURES)),
@@ -405,7 +441,83 @@ async def async_setup_entry(
                     lambda sensor, reading: sensor.exists(reading), GoeSensor)
     add_those_found(entry, async_add_entities, TARIFF_SENSORS,
                     lambda _, reading: PRICE_AREA in reading.values, GoeTariffSensor)
+    async_add_entities([GoePlannedSlotsSensor(entry.runtime_data, PLANNED_SLOTS)])
+    add_those_found(entry, async_add_entities, (PRICE_LIST,),
+                    lambda _, reading: reading.prices is not None, GoePriceListSensor)
+    add_those_found(entry, async_add_entities, (PRICE_LIST_UPDATED,),
+                    lambda _, reading: reading.prices is not None, GoePriceListUpdatedSensor)
     async_add_entities([GoeConnectionSensor(entry.runtime_data)])
+
+
+class GoePlannedSlotsSensor(GoeEntity, SensorEntity):
+    """The hours or quarters the charger has chosen to charge in."""
+
+    def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
+        """The sensor of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over the plan in `reading`; unknown without one."""
+        plan = reading.plan
+        self._attr_native_value = None if plan is None else len(plan.slots)
+        self._attr_extra_state_attributes = {} if plan is None else {
+            "slot_minutes": _minutes(plan.slot_length),
+            "slots": [slot.isoformat() for slot in plan.slots],
+        }
+
+
+class GoePriceListSensor(GoeEntity, SensorEntity):
+    """The prices the charger has now and plans by. It only sends them over the live connection,
+    so they are unknown while it is asked."""
+
+    follows_tariffs = True
+
+    def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
+        """The sensor of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over the prices in `reading`."""
+        prices = reading.prices
+        self._attr_native_value = None if prices is None else len(prices)
+        self._attr_extra_state_attributes = {} if prices is None else {
+            "unit": price_unit(self.coordinator.hass, reading),
+            # Kept in the history, to see afterwards what the charger planned by. Without the
+            # end of each, two days of quarters stay below what the history keeps of one state.
+            "prices": [{"start": price.start.isoformat(), "price": price.price}
+                       for price in prices],
+        }
+
+
+class GoePriceListUpdatedSensor(GoeEntity, RestoreSensor):
+    """When the charger last sent other prices than it had. Kept over a restart of Home Assistant,
+    as the charger does not say it itself."""
+
+    def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
+        """The sensor of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self._before: tuple[Price, ...] | None = coordinator.data.prices
+
+    async def async_added_to_hass(self) -> None:
+        """Take over the moment that was shown before Home Assistant restarted."""
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and isinstance(last.native_value, datetime):
+            self._attr_native_value = last.native_value
+
+    def show(self, reading: Reading) -> None:
+        """Note the moment when the prices are others than before. A price that is over and so
+        left out is no change. After the connection was away, the prices are compared with those
+        from before it went."""
+        prices = reading.prices
+        if not prices:
+            return
+        before, self._before = self._before, prices
+        if before is not None and prices != tuple(
+                price for price in before if price.start >= prices[0].start):
+            self._attr_native_value = dt_util.utcnow()
 
 
 class GoeTariffSensor(GoeEntity, SensorEntity):

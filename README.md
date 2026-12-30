@@ -106,12 +106,14 @@ Enabled from the start as well, and shown with the configuration, as they are no
 | Status | Not connected, Waiting for the car, Charging, Waiting for cheaper power, Waiting for a price below the limit, Waiting for the scheduler, Activation required, Paused, Done, Held back or Error |
 | Planned start, Planned end | The hours the charger has chosen itself |
 | Planned charging time | How long it means to charge |
+| Planned slots | How many hours or quarters the charger has chosen. The attribute `slots` has the start of each, and `slot_minutes` how long each is: *Planned start* and *Planned end* do not tell which ones between them |
 | Planned deadline | The next time the car must be ready |
 | Reason | Why the charger gives power, or does not, in its own words |
 | Car, Charging, Problem | Whether a car is connected, is charging, and whether the charger reports a fault |
 | Power, Total energy, Energy since connected | What it measures |
 | Temperature 1, 2, … | The charger's own temperature sensors |
 | Price country, Electricity supplier, Electricity tariff | Where the charger takes its flexible prices from, as go-e's app shows it. Diagnostic sensors. Unknown for a tariff that is not in go-e's list; *Price area number* then has its number |
+| Price list until, Price list, Price list updated | The charger's own prices, which it plans by. *Price list until* is when the last price it has ends: it moves a day ahead when the charger gets the next day's prices. *Price list* is how many prices it has, with each price's start and price in the attribute `prices`, kept in the history so that you can see afterwards what the charger planned by; each price lasts until the next one starts. *Price list updated* is when it last sent other prices than it had. Diagnostic sensors. The charger only sends its prices over the live connection, so they need the password, and are unknown while the charger is asked |
 | Connection | How the charger is followed now: *Live*, as it sends its values, or *Polling*, by asking it. A diagnostic sensor. |
 
 ### Disabled until you enable them
