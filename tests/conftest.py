@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import timedelta
 
 import pytest
-from freezegun.api import FrozenDateTimeFactory, real_monotonic
+from freezegun.api import FrozenDateTimeFactory
 from goe_connect.testing import SimulatedCharger
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, State
@@ -31,13 +32,21 @@ def state(hass: HomeAssistant, entity_id: str) -> State:
     return found
 
 
+def real_seconds() -> float:
+    """Seconds on a clock that no test sets.
+
+    Not the loop's clock, which stands still in a test that sets the time, and not freezegun's
+    `real_monotonic`, which was seen to stand still with it here.
+    """
+    return time.clock_gettime(time.CLOCK_MONOTONIC)
+
+
 async def until(done: Callable[[], bool]) -> None:
     """Wait for what the charger and the library do between them, which Home Assistant does not
     wait for."""
-    # Not by the loop's clock, which stands still in a test that sets the time.
-    ends = real_monotonic() + 5
+    ends = real_seconds() + 5
     while not done():
-        assert real_monotonic() < ends, "waited 5 seconds for it"
+        assert real_seconds() < ends, "waited 5 seconds for it"
         await asyncio.sleep(0)
 
 
@@ -61,7 +70,10 @@ def no_deprecated_usage(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def every_value_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The library reads the seldom values each time: its clock is not the tests' frozen one."""
+    """The library reads the seldom values each time: its clock is not the tests' frozen one.
+
+    A test of when they are read sets it back.
+    """
     monkeypatch.setattr("goe_connect._charger.MORE_EVERY", 0.0)
 
 
@@ -113,7 +125,9 @@ async def followed(hass: HomeAssistant, followed_entry: MockConfigEntry) -> Mock
     """The config entry with the charger's password, set up: the charger is followed live."""
     followed_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(followed_entry.entry_id)
-    await hass.async_block_till_done()
+    # The connection is made beside the setup, and read from once it is compared with HTTP.
+    await until(lambda: followed_entry.runtime_data.charger.live)
+    await hass.async_block_till_done(wait_background_tasks=True)
     return followed_entry
 
 

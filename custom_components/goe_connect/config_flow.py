@@ -57,6 +57,10 @@ PASSWORD_SCHEMA = probatio.Schema({probatio.Optional(CONF_PASSWORD): HIDDEN})
 """The charger's own password, with which it is followed live. Without it the charger is read."""
 SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str}).extend(PASSWORD_SCHEMA.schema)
 
+REMOVE_PASSWORD: Final = "remove_password"
+"""Take the stored password away. A stored password is never sent to the form, so a field left
+empty cannot mean it."""
+
 CLEAR: Final = "clear"
 """The connections to empty: a form cannot tell an emptied field from one left alone."""
 
@@ -131,8 +135,16 @@ async def _not_followed(hass: HomeAssistant, host: str, password: str | None) ->
     except GoeError as err:
         _LOGGER.debug("The charger at %s cannot be followed live: %s", live.host, err)
         return {"base": "live_cannot_connect"}
+    except Exception as err:  # noqa: BLE001
+        # Not its text, which is not known to be free of the password.
+        _LOGGER.error("Unexpected error while connecting live to the charger at %s: %s",
+                      live.host, type(err).__name__)
+        return {"base": "live_unexpected"}
     finally:
         await live.stop()
+    if not live.password_asked:
+        # Any text would seem to be taken, and a wrong one be kept.
+        return {CONF_PASSWORD: "no_password_asked"}
     return {}
 
 
@@ -147,6 +159,26 @@ def _asked_every(entry: GoeConfigEntry | None = None) -> dict[str, str]:
     if entry is not None:
         seconds = entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
     return {"interval": str(seconds)}
+
+
+def _with_removal(schema: probatio.Schema, entry: GoeConfigEntry) -> probatio.Schema:
+    """`schema` for an entry that is changed: one with a password can have it taken away."""
+    if CONF_PASSWORD not in entry.data:
+        return schema
+    return schema.extend({probatio.Optional(REMOVE_PASSWORD, default=False): bool})
+
+
+def _wanted(
+    entry: GoeConfigEntry, user_input: Mapping[str, Any]
+) -> tuple[str | None, dict[str, str]]:
+    """The password an entry that is changed is to have, and what is wrong with the form.
+
+    A field left empty keeps the stored one.
+    """
+    typed: str | None = user_input.get(CONF_PASSWORD) or None
+    if user_input.get(REMOVE_PASSWORD):
+        return None, {CONF_PASSWORD: "password_and_remove"} if typed else {}
+    return typed or entry.data.get(CONF_PASSWORD), {}
 
 
 def _followed(entry: GoeConfigEntry, host: str, password: str | None) -> bool:
@@ -257,7 +289,8 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Change the charger's address or its password; it must be the same charger.
 
-        An emptied password is taken away: the charger is then read, not followed.
+        The stored password is not shown: a field left empty keeps it, and a box takes it away,
+        after which the charger is read, not followed.
         """
         entry: GoeConfigEntry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
@@ -266,10 +299,10 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
             if isinstance(found, FoundCharger):
                 await self.async_set_unique_id(found.serial, raise_on_progress=False)
                 self._abort_if_unique_id_mismatch(reason="other_charger")
-                password: str | None = user_input.get(CONF_PASSWORD) or None
+                password, errors = _wanted(entry, user_input)
                 # A charger that is followed with it already has proven it, and a second
                 # connection is reported to trouble a charger.
-                if not _followed(entry, found.host, password):
+                if not errors and not _followed(entry, found.host, password):
                     errors = await _not_followed(self.hass, found.host, password)
                 if not errors:
                     return self._saved(entry, _entry_data(found.host, password))
@@ -278,7 +311,8 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                SCHEMA, user_input if user_input is not None else entry.data),
+                _with_removal(SCHEMA, entry),
+                user_input if user_input is not None else {CONF_HOST: entry.data[CONF_HOST]}),
             errors=errors,
             description_placeholders=_asked_every(entry),
         )
@@ -290,18 +324,21 @@ class GoeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the password again; without one the charger is read, not followed."""
+        """Ask for the password again. A field left empty tries the stored one once more, and a
+        box takes it away: the charger is then read, not followed."""
         entry: GoeConfigEntry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
             host: str = entry.data[CONF_HOST]
-            password: str | None = user_input.get(CONF_PASSWORD) or None
-            errors = await _not_followed(self.hass, host, password)
+            password, errors = _wanted(entry, user_input)
+            if not errors:
+                errors = await _not_followed(self.hass, host, password)
             if not errors:
                 return self._saved(entry, _entry_data(host, password))
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=self.add_suggested_values_to_schema(PASSWORD_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                _with_removal(PASSWORD_SCHEMA, entry), user_input),
             errors=errors,
             description_placeholders=_asked_every(entry),
         )

@@ -82,6 +82,9 @@ class GoeEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+    shown_while_installing = False
+    """Whether the entity stays available while a firmware is installed, when the charger is
+    neither read nor followed."""
 
     def __init__(self, coordinator: GoeCoordinator, description: EntityDescription) -> None:
         """The entity `description` tells of, named by its translation key."""
@@ -115,7 +118,8 @@ class GoeEntity(Entity):
     def _updated(self) -> None:
         before = self._shown()
         # An old reading is never shown as the charger's present one.
-        self._attr_available = self.coordinator.last_update_success
+        self._attr_available = self.coordinator.last_update_success and (
+            self.shown_while_installing or not self.coordinator.installing)
         if self._attr_available:
             self.show(self.coordinator.data)
         # A followed charger sends each change by itself, so most of them are not about this

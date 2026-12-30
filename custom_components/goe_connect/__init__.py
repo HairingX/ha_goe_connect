@@ -54,9 +54,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
-    """Follow the charger when its password is known, read it once, and add its entities."""
+    """Read the charger once, and add its entities. With its password it is followed live from
+    then on, by a connection that is made beside the reading."""
     coordinator = GoeCoordinator(hass, entry)
-    await coordinator.async_follow()
+    coordinator.async_follow()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _remove_unknown_entities(hass, entry)

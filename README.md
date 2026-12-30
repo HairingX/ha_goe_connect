@@ -50,12 +50,13 @@ You need Home Assistant 2026.11 or newer.
 | Password | Optional. The password you have set for the charger in go-e's app. With it the charger is followed live; see [How the data is updated](#how-the-data-is-updated). It is tried before it is kept, and a password the charger does not take is told at the field. |
 
 If the address changes, or you want to add, change or take away the password, choose
-**Reconfigure** under the three dots of the integration. An emptied password field takes the password
-away.
+**Reconfigure** under the three dots of the integration. A password that is stored is never shown:
+leave the field empty to keep it, write another to change it, or tick *Remove the stored password*
+to go back to reading the charger.
 
 If the charger later stops taking the password, Home Assistant asks you for it again under
-Settings > Devices & services. Until you answer, the charger is read as without a password. Leave
-the field empty to go on that way.
+Settings > Devices & services. Until you answer, the charger is read as without a password. Tick
+*Remove the stored password* to go on that way, or leave the field empty to try the stored one once more.
 
 ### Settings
 
@@ -269,8 +270,10 @@ you found with *Map the charger*. It also tells
 - what each new firmware added, removed or changed;
 - the latest changes made from Home Assistant, and the latest errors with the charger's own words;
 - how the charger is followed, and what its live connection was seen to do: the longest silence, how
-  many messages could not be read, how it answered when it was set, and the names of the values
-  that only one of the two connections has.
+  many messages could not be read, how it answered when it was set, why it is not used when it is
+  not, the names of the values that only one of the two connections has, and the names of those
+  that differ between the two. For the last, the charger is compared twice, 3 seconds apart, so the
+  download takes that much longer.
 
 Does something stop working after an update of the charger or of Home Assistant? This file is what we
 need to find out why.
@@ -292,6 +295,15 @@ connection is made again as soon as the charger takes it. The sensor *Connection
 the two is in use. A wrong password never stops the entities: the charger is read, and you are
 asked for the password.
 
+The live connection is only used when it is fit for it. Each time it is made, what it has is
+compared with what the charger answers when asked: if it lacks a value, or its values cannot be
+read, the charger is asked every 10 seconds as without a password, *Connection* stays *Polling*,
+and the diagnostics tell why. Setting the charger up never waits for the live connection: it is
+read first, and followed from when the connection is there.
+
+While a firmware is installed the charger is neither read nor followed, and all entities but the
+firmware are unavailable until it runs the new one.
+
 When you set something, the value is sent to the charger and read back, and the entity shows what the
 charger then has. If the charger refuses or does not change within 5 seconds, you get an error.
 
@@ -305,7 +317,8 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
 - Several live connections at once are reported to trouble a charger: go-e's app holds one while it
   is open, and another integration for the same charger may hold one too. If the charger or the app
   misbehaves, take the password away under **Reconfigure**.
-- A charger without a password is read, not followed live.
+- A charger without a password is read, not followed live. A password written for a charger that
+  does not ask for one is not stored.
 - Installing firmware, Wi-Fi networks, the numbers of cards, the electrician's settings, and the scheduler
   and cards of firmware 60 are made after go-e's
   own lists and what other owners have seen. They have not been tried on a real charger.
@@ -324,7 +337,8 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
 | The entities are unavailable now and then | Look at *Signal strength*, and give the charger a fixed address. |
 | "The charger does not take this password" | Write the password that is set for the charger in go-e's app, or leave the field empty: the charger is then read every 10 seconds. |
 | "The charger answers, but the live connection for instant values could not be made" | Close go-e's app and other integrations for the same charger, and try again, or leave the password empty. |
-| *Connection* says *Polling* although the password is given | The live connection is down, and is made again by itself. If it stays so, download the diagnostics. |
+| "The charger does not ask for a password" | No password is set on the charger. Leave the field empty, or set a password in go-e's app first. |
+| *Connection* says *Polling* although the password is given | The live connection is down, and is made again by itself, or it lacks values and is not used. If it stays so, download the diagnostics: `not_live_because` tells why. |
 
 For anything else, open an [issue](https://github.com/HairingX/ha_goe_connect/issues) and attach the
 diagnostics.

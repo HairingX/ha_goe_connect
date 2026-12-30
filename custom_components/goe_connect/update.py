@@ -37,6 +37,8 @@ class GoeFirmware(GoeEntity, UpdateEntity):
     """The firmware the charger runs, and the newest finished one it offers."""
 
     _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.SPECIFIC_VERSION
+    # It is what shows that the firmware is being installed.
+    shown_while_installing = True
 
     def __init__(self, coordinator: GoeCoordinator, description: UpdateEntityDescription) -> None:
         """The firmware of the coordinator's charger."""

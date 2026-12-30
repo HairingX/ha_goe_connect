@@ -28,21 +28,25 @@
         "title": "Skift laderens adresse eller adgangskode",
         "data": {
           "host": "Adresse",
-          "password": "Adgangskode"
+          "password": "Adgangskode",
+          "remove_password": "Fjern den gemte adgangskode"
         },
         "data_description": {
           "host": "Adressen på dit netværk, for eksempel 192.0.2.10. Den står i go-e-appen eller i din router. Det lokale HTTP-API skal være slået til i go-e-appen.",
-          "password": "Valgfri. Den adgangskode, du har givet laderen i go-e-appen. Med den får Home Assistant hver ændring i samme øjeblik, den sker. Uden den bliver laderen spurgt hvert {interval}. sekund. Tøm feltet for at gå tilbage til at spørge laderen."
+          "password": "Den adgangskode, du har givet laderen i go-e-appen. Med den får Home Assistant hver ændring i samme øjeblik, den sker. En adgangskode, der allerede er gemt, vises ikke her: lad feltet stå tomt for at beholde den.",
+          "remove_password": "Fortsæt uden øjeblikkelige værdier: så bliver laderen spurgt hvert {interval}. sekund."
         }
       },
       "reauth_confirm": {
         "title": "Laderen tog ikke imod adgangskoden",
         "description": "Laderen tager ikke længere imod den adgangskode, Home Assistant har til den, så værdierne kommer ikke længere med det samme. Imens bliver den spurgt hvert {interval}. sekund.",
         "data": {
-          "password": "Adgangskode"
+          "password": "Adgangskode",
+          "remove_password": "Fjern den gemte adgangskode"
         },
         "data_description": {
-          "password": "Den adgangskode, laderen har fået i go-e-appen. Lad feltet stå tomt for at fortsætte uden øjeblikkelige værdier: så bliver laderen spurgt hvert {interval}. sekund."
+          "password": "Den adgangskode, laderen har fået i go-e-appen. Lad feltet stå tomt for at prøve den gemte adgangskode én gang til.",
+          "remove_password": "Fortsæt uden øjeblikkelige værdier: så bliver laderen spurgt hvert {interval}. sekund."
         }
       }
     },
@@ -52,7 +56,10 @@
       "no_values": "Enheden svarer, men giver ingen værdier. Slå det lokale HTTP-API v2 til i go-e-appen.",
       "not_a_charger": "Der svarer måske noget fra go-e her, men det er ikke en lader, vi kender, eller den siger ikke, hvad den er.",
       "wrong_password": "Laderen tager ikke imod denne adgangskode.",
-      "live_cannot_connect": "Laderen svarer, men den direkte forbindelse til øjeblikkelige værdier kunne ikke oprettes. Prøv igen, eller lad adgangskoden stå tom for at fortsætte uden øjeblikkelige værdier."
+      "live_cannot_connect": "Laderen svarer, men den direkte forbindelse til øjeblikkelige værdier kunne ikke oprettes. Prøv igen, eller lad adgangskoden stå tom for at fortsætte uden øjeblikkelige værdier.",
+      "live_unexpected": "Den direkte forbindelse til øjeblikkelige værdier fejlede på en måde, der ikke var ventet; loggen fortæller mere. Lad adgangskoden stå tom for at fortsætte uden øjeblikkelige værdier.",
+      "no_password_asked": "Laderen beder ikke om en adgangskode, så ingen kan kontrolleres, og ingen bliver gemt. Lad feltet stå tomt.",
+      "password_and_remove": "Skriv enten en adgangskode, eller fjern den gemte, ikke begge dele."
     },
     "abort": {
       "already_configured": "Denne lader er allerede tilføjet.",

@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from goe_connect import CARS
 from goe_connect.testing import SimulatedCharger
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -14,7 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.goe_connect.const import DOMAIN
 
-from .conftest import Later, state
+from .conftest import CONNECTION, Later, state, until
 
 
 @pytest.fixture(autouse=True)
@@ -249,6 +250,39 @@ async def test_a_finished_firmware_is_installed(
     await _call(hass, "update.install", "update.charger_firmware")
     assert config_entry.runtime_data.update_interval == interval
     assert state(hass, "update.charger_firmware").state == "off"
+
+
+async def test_a_charger_is_not_followed_while_it_installs_a_firmware(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    """What it sent last is not what it is meanwhile."""
+    charger.values["fwv"] = "57.1"
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    coordinator = followed_entry.runtime_data
+    seen: list[tuple[str, str, bool, int]] = []
+    real = charger.was_set.append
+
+    class Installs(list[tuple[str, object]]):
+        """The charger runs the firmware as soon as it is told."""
+
+        def append(self, item: tuple[str, object]) -> None:
+            real(item)
+            seen.append((state(hass, "sensor.charger_total_energy").state, state(hass, "update.charger_firmware").state,
+                         coordinator.live.ready, charger.open_connections))
+            charger.values["fwv"] = item[1]
+
+    charger.was_set = Installs()
+    await hass.services.async_call(
+        "update", "install", {"entity_id": "update.charger_firmware"}, blocking=True)
+    assert seen == [(STATE_UNAVAILABLE, "on", False, 0)]
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    assert state(hass, "sensor.charger_total_energy").state == "3041.04"
+    assert state(hass, "update.charger_firmware").state == "off"
+    assert charger.connections == 2
+    assert "a firmware is being installed" in [
+        event.get("error") for event in coordinator.events.all()]
 
 
 RULE = {"number": 1, "days": ["sunday", "monday"], "begin": "22:00", "end": "05:30:00",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import sleep
 from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -10,6 +11,7 @@ from typing import Any, cast
 
 import goe_connect
 from goe_connect import (
+    Charger,
     GoeError,
     forms,
     lacking,
@@ -29,6 +31,9 @@ from .history import async_changed_since, async_load_firmwares
 from .mapping import async_load_mapping
 
 REDACTED = "**REDACTED**"
+COMPARE_AGAIN = 3.0
+"""Seconds between the two times the live connection's values are compared with those asked for:
+a value that differs both times was not sent when it changed."""
 IDENTITY = ("serial", "name")
 """What of the state names the charger or its owner."""
 
@@ -57,10 +62,14 @@ def _connection(coordinator: GoeCoordinator) -> dict[str, Any]:
     told: dict[str, Any] = {
         "kind": LIVE if coordinator.charger.live else POLLING,
         "password_given": live is not None,
+        "not_live_because": coordinator.not_live_because,
     }
     if live is not None:
         told |= {
             "password_refused": coordinator.password_refused,
+            "connected": live.ready,
+            "connections": live.connections,
+            "lacks": list(coordinator.charger.live_lacks),
             "longest_silence": round(live.longest_silence, 3),
             "frames_not_understood": live.not_understood,
             "writes_answered": live.writes_answered,
@@ -71,17 +80,37 @@ def _connection(coordinator: GoeCoordinator) -> dict[str, Any]:
     return told
 
 
-async def _compared(coordinator: GoeCoordinator, raw: Mapping[str, object]) -> dict[str, Any]:
-    """The names of the values only one of the two connections has, when both are up."""
+def _differing(asked: Mapping[str, object], followed: Mapping[str, object]) -> set[str]:
+    """The names of the values both connections have, and not the same."""
+    return {name for name, value in asked.items() if name in followed and followed[name] != value}
+
+
+async def _compared(
+    coordinator: GoeCoordinator, asked: Charger, raw: Mapping[str, object]
+) -> dict[str, Any]:
+    """What the two connections do not agree on, when both are up: names, never a value.
+
+    A value that changes all the time differs once by chance. One that differs twice, some
+    seconds apart, is taken to be one whose changes the charger does not send.
+    """
     live = coordinator.live
     if live is None or not live.ready:
         return {}
-    followed = set(await live.read())
-    return {
-        "only_over_http": sorted(set(raw) - followed),
-        "only_live": sorted(followed - set(raw)),
-        "live_but_not_in_the_full_status": sorted(followed - set(live.full_status_keys)),
+    followed = await live.read()
+    names = set(followed)
+    told: dict[str, Any] = {
+        "only_over_http": sorted(set(raw) - names),
+        "only_live": sorted(names - set(raw)),
+        "live_but_not_in_the_full_status": sorted(names - set(live.full_status_keys)),
     }
+    differing = _differing(raw, followed)
+    await sleep(COMPARE_AGAIN)
+    try:
+        again = await asked.read_everything()
+        differing &= _differing(again, await live.read())
+    except GoeError as err:
+        return told | {"differs_from_http_both_times": f"{type(err).__name__}: {err}"}
+    return told | {"differs_from_http_both_times": sorted(differing)}
 
 
 async def async_get_config_entry_diagnostics(
@@ -136,7 +165,7 @@ async def async_get_config_entry_diagnostics(
     if raw is None:
         return found | {"values": None}
     if coordinator is not None and now:
-        found["connection"] |= await _compared(coordinator, raw)
+        found["connection"] |= await _compared(coordinator, charger, raw)
     # A firmware that no longer gives the serial number where it was must not give it away elsewhere.
     known = {"sse": entry.unique_id, **raw}
     private, shared, shapes = secrets(known), redact(known), forms(raw)

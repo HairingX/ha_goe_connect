@@ -28,21 +28,25 @@
         "title": "Change the charger's address or password",
         "data": {
           "host": "Address",
-          "password": "Password"
+          "password": "Password",
+          "remove_password": "Remove the stored password"
         },
         "data_description": {
           "host": "The address on your network, such as 192.0.2.10. Find it in go-e's app or in your router. The local HTTP API must be switched on in go-e's app.",
-          "password": "Optional. The password you have set for the charger in go-e's app. With it Home Assistant gets every change the moment it happens. Without it the charger is asked every {interval} seconds. Empty the field to go back to asking the charger."
+          "password": "The password you have set for the charger in go-e's app. With it Home Assistant gets every change the moment it happens. A password that is stored already is not shown here: leave the field empty to keep it.",
+          "remove_password": "Go on without instant values: the charger is then asked every {interval} seconds."
         }
       },
       "reauth_confirm": {
         "title": "The charger did not take the password",
         "description": "The charger no longer takes the password Home Assistant has for it, so its values no longer come at once. Meanwhile it is asked every {interval} seconds.",
         "data": {
-          "password": "Password"
+          "password": "Password",
+          "remove_password": "Remove the stored password"
         },
         "data_description": {
-          "password": "The password that is set for the charger in go-e's app. Leave the field empty to go on without instant values: the charger is then asked every {interval} seconds."
+          "password": "The password that is set for the charger in go-e's app. Leave the field empty to try the stored password once more.",
+          "remove_password": "Go on without instant values: the charger is then asked every {interval} seconds."
         }
       }
     },
@@ -52,7 +56,10 @@
       "no_values": "The device answers, but gives no values. Switch the local HTTP API v2 on in go-e's app.",
       "not_a_charger": "Something of go-e's may answer here, but it is not a charger we know, or it does not say what it is.",
       "wrong_password": "The charger does not take this password.",
-      "live_cannot_connect": "The charger answers, but the live connection for instant values could not be made. Try again, or leave the password empty to go on without instant values."
+      "live_cannot_connect": "The charger answers, but the live connection for instant values could not be made. Try again, or leave the password empty to go on without instant values.",
+      "live_unexpected": "The live connection for instant values failed in a way that was not expected; the log tells more. Leave the password empty to go on without instant values.",
+      "no_password_asked": "The charger does not ask for a password, so none can be checked and none is stored. Leave the field empty.",
+      "password_and_remove": "Either write a password or remove the stored one, not both."
     },
     "abort": {
       "already_configured": "This charger is already added.",
