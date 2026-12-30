@@ -73,17 +73,24 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 | Entity | What it sets |
 |---|---|
 | Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
-| Car | The car that charges, from the list of go-e's app. It sets what that car needs with it: the lowest current, whether and how long it is paused, and whether it has to be woken. The phases are set to one for a car that has one phase, and left for the charger to choose after such a car; otherwise they are not touched. *Unknown* is a car that is not in the list |
 | Ready by | The time of day the car must be ready, in Daily Trip |
 | Energy to charge | How much to charge by then, in Daily Trip |
-| Energy limit | Stop after this much, in every mode. 0 is no limit |
-| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is in the hundredth part of your currency, such as øre or cent, on the charger's own price without tariffs and tax |
+| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is in the hundredth part of the currency, on the charger's own price without tariffs and tax. The charger does not say which currency its prices come in, so the unit shown follows Home Assistant's own: øre/kWh, ct/kWh, and so on |
 | Go on below the price limit | Charge more than *Energy to charge* when power is cheap |
 | Charging current | 6 A up to the highest the charger is made for and set to allow |
-| Phases | One, three, or as the charger finds best |
 | Start or stop by hand | Overrules the mode, but not the access: when a card is required, press *Activate charging* first. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
-| Cable lock | When the cable is locked to the charger |
 | Firmware | Installs the newest finished firmware. A beta is not proposed; ask for it with the action `update.install` and its version |
+
+### Set once
+
+Enabled from the start as well, and shown with the configuration, as they are not changed from day to day.
+
+| Entity | What it sets |
+|---|---|
+| Car | The car that charges, from the list of go-e's app. It sets what that car needs with it: the lowest current, whether and how long it is paused, and whether it has to be woken. The phases are set to one for a car that has one phase, and left for the charger to choose after such a car; otherwise they are not touched. *Unknown* is a car that is not in the list |
+| Energy limit | Stop after this much, in every mode. 0 is no limit |
+| Phases | One, three, or as the charger finds best |
+| Cable lock | When the cable is locked to the charger |
 
 ### Sensors
 

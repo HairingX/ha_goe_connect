@@ -9,7 +9,7 @@ from functools import cache
 
 from goe_connect import Reading, Setting
 from homeassistant.const import EntityCategory
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -38,9 +38,30 @@ def numbered(name: str) -> tuple[str, dict[str, str]]:
     return f"{found[1]}{found[3] or ''}", {"number": found[2].upper()}
 
 
-def setting_category(everyday: bool) -> EntityCategory | None:
-    """Where a setting is shown: with the controls when most owners use it."""
+SET_ONCE = frozenset({"energy_limit", "phases", "cable_lock"})
+"""What most owners use and set once: enabled like the everyday ones, shown with the configuration
+(the owner's decision, 2026-12-30). The car is one of them too."""
+
+
+def setting_category[T](setting: Setting[T]) -> EntityCategory | None:
+    """Where a setting is shown: with the controls when it is changed from day to day."""
+    everyday = setting.everyday and setting.name not in SET_ONCE
     return None if everyday else EntityCategory.CONFIG
+
+
+SUBUNITS = {"DKK": "øre", "NOK": "øre", "SEK": "öre", "EUR": "ct"}
+"""What a hundredth of a currency is called."""
+
+
+def price_unit(hass: HomeAssistant) -> str:
+    """The unit of the charger's prices.
+
+    The charger counts them in hundredths of the currency its prices come in (go-e says ct;
+    measured as øre in Denmark) and does not say which currency that is. Home Assistant's own
+    is taken to be it.
+    """
+    currency = hass.config.currency
+    return f"{SUBUNITS.get(currency, f'0.01 {currency}')}/kWh"
 
 
 def enabled_at_first[T](setting: Setting[T]) -> bool:

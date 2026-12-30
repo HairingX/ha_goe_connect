@@ -33,7 +33,7 @@ TIME_DESCRIPTIONS = tuple(
     GoeTimeDescription(
         key=setting.name,
         translation_key=setting.name,
-        entity_category=setting_category(setting.everyday),
+        entity_category=setting_category(setting),
         entity_registry_enabled_default=enabled_at_first(setting),
         setting=setting,
     )
