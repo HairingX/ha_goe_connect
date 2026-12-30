@@ -324,7 +324,7 @@ async def test_a_password_that_is_no_longer_taken_is_asked_for_and_given(
     result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: "a guess"})
     assert (result["step_id"], result["errors"]) == (
         "reauth_confirm", {CONF_PASSWORD: "wrong_password"})
-    assert _suggested(result) == {}
+    assert _suggested(result) == {REMOVE_PASSWORD: False}
     assert result["description_placeholders"]["interval"] == "10"
     result = await _send(hass.config_entries.flow, shown, {CONF_PASSWORD: PASSWORD})
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "reauth_successful")
