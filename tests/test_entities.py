@@ -29,12 +29,16 @@ async def test_everything_a_waiting_charger_shows(
     shown = {found.entity_id.removeprefix("sensor.charger_"): state(hass, found.entity_id).state
              for found in er.async_entries_for_config_entry(er.async_get(hass), loaded.entry_id)
              if found.domain == "sensor" and found.unique_id not in details}
+    assert dict(state(hass, "sensor.charger_planned_slots").attributes) | {"icon": 0} == {
+        "slot_minutes": 60.0, "slots": ["2026-12-29T02:00:00+00:00"], "icon": 0,
+        "friendly_name": "Charger Planned slots"}
     assert shown == {
         "status": "waiting_for_cheaper_power",
         "planned_start": "2026-12-29T02:00:00+00:00",
         "planned_end": "2026-12-29T02:46:36+00:00",
         "planned_charging_time": "46.6",
         "planned_deadline": "2026-12-29T05:00:00+00:00",
+        "planned_slots": "1",
         "reason": "ready_by_waiting",
         "error": "none",
         "power": "0.0",
@@ -130,8 +134,10 @@ async def test_no_car(
     await later()
     assert state(hass, "sensor.charger_status").state == "not_connected"
     assert state(hass, "binary_sensor.charger_car").state == "off"
-    for name in ("planned_start", "planned_end", "planned_charging_time", "planned_deadline"):
+    for name in ("planned_start", "planned_end", "planned_charging_time", "planned_deadline",
+                 "planned_slots"):
         assert state(hass, f"sensor.charger_{name}").state == STATE_UNKNOWN
+    assert "slots" not in state(hass, "sensor.charger_planned_slots").attributes
 
 
 async def test_a_fault(

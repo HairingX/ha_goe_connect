@@ -85,6 +85,18 @@
       "planned_charging_time": {
         "default": "mdi:timer-outline"
       },
+      "price_list_until": {
+        "default": "mdi:calendar-end"
+      },
+      "price_list": {
+        "default": "mdi:format-list-numbered"
+      },
+      "price_list_updated": {
+        "default": "mdi:update"
+      },
+      "planned_slots": {
+        "default": "mdi:timeline-clock-outline"
+      },
       "planned_deadline": {
         "default": "mdi:clock-check-outline"
       },

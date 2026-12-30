@@ -21,7 +21,14 @@ from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
 from .select import CAR, SELECT_DESCRIPTIONS
-from .sensor import CONNECTION, SENSORS, TARIFF_SENSORS
+from .sensor import (
+    CONNECTION,
+    PLANNED_SLOTS,
+    PRICE_LIST,
+    PRICE_LIST_UPDATED,
+    SENSORS,
+    TARIFF_SENSORS,
+)
 from .services import async_setup_services
 from .switch import SWITCH_DESCRIPTIONS
 from .tariffs import async_setup_tariffs
@@ -34,7 +41,8 @@ DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
     Platform.BUTTON: BUTTON_DESCRIPTIONS,
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
     Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
-    Platform.SENSOR: (*SENSORS, *TARIFF_SENSORS, CONNECTION),
+    Platform.SENSOR: (*SENSORS, *TARIFF_SENSORS, CONNECTION, PLANNED_SLOTS, PRICE_LIST,
+                      PRICE_LIST_UPDATED),
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,
     Platform.TIME: TIME_DESCRIPTIONS,
