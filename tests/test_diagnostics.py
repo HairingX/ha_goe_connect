@@ -82,6 +82,7 @@ async def test_it_tells_what_the_live_connection_does_and_never_the_password(
         "only_live": ["only_sent"],
         "live_but_not_in_the_full_status": ["only_sent", "zzz"],
         "differs_from_http_both_times": [],
+        "how_they_differ": {},
     }
 
 
@@ -102,6 +103,7 @@ async def test_it_names_the_values_the_live_connection_was_not_told_of(
     monkeypatch.setattr(diagnostics, "sleep", meanwhile)
     told = (await _file(hass, followed))["connection"]
     assert told["differs_from_http_both_times"] == ["eto"]
+    assert told["how_they_differ"] == {"eto": "int, another value"}
     assert waited == [3.0]
 
 
@@ -322,3 +324,17 @@ async def test_a_car_name_that_is_not_in_the_list_is_not_in_the_file(
     """Another program can give the charger any name for the car."""
     charger.values["ct"] = "Inas Zoe"
     assert "Inas Zoe" not in str(await _file(hass, loaded))
+
+
+@pytest.mark.parametrize(("asked", "followed", "how"), [
+    (1, 1.5, "int over HTTP, float live"),
+    ("a", "b", "str, another value"),
+    ([1, 2], [1], "2 items over HTTP, 1 live"),
+    ([1, [2, "x"]], [1, [2, "y"]], "item 1 of 2, item 1 of 2, str, another value"),
+    ({"a": 1, "b": 2}, {"a": 1, "c": 2, "d": 3}, "1 names only over HTTP, 2 only live"),
+    ({"a": 1, "b": [1]}, {"a": 1, "b": [2]}, "name 1 of 2, item 0 of 1, int, another value"),
+])
+def test_how_two_values_differ_is_told_without_them(
+    asked: object, followed: object, how: str
+) -> None:
+    assert diagnostics._how(asked, followed) == how  # pyright: ignore[reportPrivateUsage]
