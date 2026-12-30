@@ -29,6 +29,7 @@ from .const import LIVE, POLLING
 from .coordinator import GoeConfigEntry, GoeCoordinator, new_charger
 from .history import async_changed_since, async_load_firmwares
 from .mapping import async_load_mapping
+from .tariffs import tariffs_of
 
 REDACTED = "**REDACTED**"
 COMPARE_AGAIN = 3.0
@@ -164,6 +165,7 @@ async def async_get_config_entry_diagnostics(
         },
         "mapping": await async_load_mapping(hass, entry.entry_id),
         "firmware_changes": await async_load_firmwares(hass, entry.entry_id),
+        "tariffs": tariffs_of(hass).told(),
     }
     coordinator: GoeCoordinator | None = None
     if entry.state is ConfigEntryState.LOADED:
@@ -172,6 +174,7 @@ async def async_get_config_entry_diagnostics(
         found |= {
             "connection": _connection(coordinator),
             "last_update_success": coordinator.last_update_success,
+            "tariff_known": tariffs_of(hass).of(reading) is not None,
             "status": _plain(reading.status),
             "car_connected": reading.car_connected,
             "state": {key: REDACTED if key in IDENTITY and value is not None else _plain(value)

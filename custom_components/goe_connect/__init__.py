@@ -21,9 +21,10 @@ from .history import async_remove_history
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
 from .select import CAR, SELECT_DESCRIPTIONS
-from .sensor import CONNECTION, SENSORS
+from .sensor import CONNECTION, SENSORS, TARIFF_SENSORS
 from .services import async_setup_services
 from .switch import SWITCH_DESCRIPTIONS
+from .tariffs import async_setup_tariffs
 from .text import TEXT_DESCRIPTIONS
 from .time import TIME_DESCRIPTIONS
 from .update import FIRMWARE
@@ -33,7 +34,7 @@ DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
     Platform.BUTTON: BUTTON_DESCRIPTIONS,
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
     Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
-    Platform.SENSOR: (*SENSORS, CONNECTION),
+    Platform.SENSOR: (*SENSORS, *TARIFF_SENSORS, CONNECTION),
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,
     Platform.TIME: TIME_DESCRIPTIONS,
@@ -48,8 +49,9 @@ CONFIG_SCHEMA: Any = cast(Any, cv).config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Add the integration's actions."""
+    """Add the integration's actions, and load go-e's list of tariffs."""
     async_setup_services(hass)
+    await async_setup_tariffs(hass)
     return True
 
 

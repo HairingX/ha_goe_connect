@@ -88,14 +88,15 @@ class GoeNumber(GoeEntity, NumberEntity):
         """The number `description` tells of."""
         super().__init__(coordinator, description)
         self._setting = description.setting
-        if description.key == "price_limit":
-            self._attr_native_unit_of_measurement = price_unit(coordinator.hass)
+        self.follows_tariffs = description.key == "price_limit"
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:
         """Take over what `reading` says of this number, and how high it can now be."""
         self._attr_native_value = self._setting.read(reading.values)
         self._attr_native_max_value = self._setting.highest(reading.values)
+        if self.follows_tariffs:
+            self._attr_native_unit_of_measurement = price_unit(self.coordinator.hass, reading)
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the charger to `value`."""

@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_INSTALLER, DOMAIN, MANUFACTURER
 from .coordinator import GoeConfigEntry, GoeCoordinator
+from .tariffs import tariffs_of
 
 
 NUMBERED = re.compile(r"(card|phase|phase_mapping|power_factor|button_current)_(\d+|l\d|n)(_\w+)?")
@@ -53,13 +54,16 @@ SUBUNITS = {"DKK": "øre", "NOK": "øre", "SEK": "öre", "EUR": "ct"}
 """What a hundredth of a currency is called."""
 
 
-def price_unit(hass: HomeAssistant) -> str:
+def price_unit(hass: HomeAssistant, reading: Reading) -> str:
     """The unit of the charger's prices.
 
-    The charger counts them in hundredths of the currency its prices come in (go-e says ct;
-    measured as øre in Denmark) and does not say which currency that is. Home Assistant's own
-    is taken to be it.
+    go-e's list of tariffs has it for the tariff the charger is set to, as go-e's app shows it.
+    For a tariff that is not in the list it is a hundredth of Home Assistant's own currency: the
+    charger counts in hundredths (go-e says ct; measured as øre in Denmark) and does not say of
+    which currency.
     """
+    if (tariff := tariffs_of(hass).of(reading)) is not None:
+        return tariff.unit
     currency = hass.config.currency
     return f"{SUBUNITS.get(currency, f'0.01 {currency}')}/kWh"
 
@@ -127,9 +131,15 @@ class GoeEntity(Entity):
     def show(self, reading: Reading) -> None:
         """Take over what `reading` says of this entity."""
 
+    follows_tariffs = False
+    """Whether the entity shows something of go-e's list of tariffs, and is shown anew when that
+    has been read."""
+
     async def async_added_to_hass(self) -> None:
         """Follow the coordinator from now on."""
         self.async_on_remove(self.coordinator.async_add_listener(self._updated))
+        if self.follows_tariffs:
+            self.async_on_remove(tariffs_of(self.hass).async_add_listener(self._updated))
 
     async def async_update(self) -> None:
         """Read the charger now, when a person or an automation asks for it."""

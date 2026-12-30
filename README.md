@@ -66,6 +66,13 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 |---|---|
 | Seconds between two readings | 10 by default, from 5 to 300. Used without a password, and while the live connection is down. |
 
+### Electricity tariff
+
+Settings > Devices & services > go-e Connect > **Configure > Electricity tariff**.
+
+Choose where the charger takes its flexible prices from in three steps, as in go-e's app: the
+country, the supplier, and the tariff. The charger is set to it when you have chosen the tariff.
+
 ## Entities
 
 ### Controls
@@ -75,7 +82,7 @@ Settings > Devices & services > go-e Connect > **Configure > Settings**.
 | Charging mode | Basic, Eco or Daily Trip, as in go-e's app |
 | Ready by | The time of day the car must be ready, in Daily Trip |
 | Energy to charge | How much to charge by then, in Daily Trip |
-| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is in the hundredth part of the currency, on the charger's own price without tariffs and tax. The charger does not say which currency its prices come in, so the unit shown follows Home Assistant's own: øre/kWh, ct/kWh, and so on |
+| Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is on the charger's own price without tariffs and tax, in the unit of your electricity tariff as go-e's app shows it: öre/kWh, ct/kWh or p/kWh. For a tariff that is not in go-e's list, the unit is the hundredth part of Home Assistant's own currency |
 | Go on below the price limit | Charge more than *Energy to charge* when power is cheap |
 | Charging current | 6 A up to the highest the charger is made for and set to allow |
 | Start or stop by hand | Overrules the mode, but not the access: when a card is required, press *Activate charging* first. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
@@ -104,6 +111,7 @@ Enabled from the start as well, and shown with the configuration, as they are no
 | Car, Charging, Problem | Whether a car is connected, is charging, and whether the charger reports a fault |
 | Power, Total energy, Energy since connected | What it measures |
 | Temperature 1, 2, … | The charger's own temperature sensors |
+| Price country, Electricity supplier, Electricity tariff | Where the charger takes its flexible prices from, as go-e's app shows it. Diagnostic sensors. Unknown for a tariff that is not in go-e's list; *Price area number* then has its number |
 | Connection | How the charger is followed now: *Live*, as it sends its values, or *Polling*, by asking it. A diagnostic sensor. |
 
 ### Disabled until you enable them
@@ -309,6 +317,14 @@ and the diagnostics tell why. While it is used, the two are compared again every
 a setting you change is seen to show in it: a connection that did not send a change is not used
 any more until it is made anew, so a value cannot stay old for long. Setting the charger up never waits for the live connection: it is
 read first, and followed from when the connection is there.
+
+The charger itself has only a number for its electricity tariff. The country, the supplier, the
+tariff and the unit of the prices come from the list of tariffs go-e publishes for its app. A copy
+of that list comes with the integration, so it works without the internet. About once a week
+Home Assistant reads go-e's present list from `data.v3.go-e.io`, with nothing about you or your
+charger sent along, and keeps it, so it is there after a restart. What is read is only put on top
+of what is known: a tariff go-e takes off its list stays, and an answer that is not the list is
+not used. The diagnostics tell when the list was last read.
 
 While a firmware is installed the charger is neither read nor followed, and all entities but the
 firmware are unavailable until it runs the new one.

@@ -16,6 +16,7 @@ from goe_connect import (
     Kind,
     Reading,
     Reason,
+    Tariff,
 )
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -43,6 +44,7 @@ from homeassistant.util import dt as dt_util
 from .const import LIVE, POLLING
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import GoeEntity, add_those_found, numbered, price_unit
+from .tariffs import PRICE_AREA, tariffs_of
 
 PARALLEL_UPDATES = 0
 
@@ -353,6 +355,37 @@ CONNECTION = SensorEntityDescription(
 )
 """How the charger is followed now: as it sends its values, or by asking it."""
 
+@dataclass(frozen=True, kw_only=True)
+class GoeTariffDescription(SensorEntityDescription):
+    """A sensor of the tariff the charger is set to, and what of the tariff it shows."""
+
+    value: Callable[[Tariff], str]
+
+
+TARIFF_SENSORS = (
+    GoeTariffDescription(
+        key="tariff_country",
+        translation_key="tariff_country",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # In small letters, as a state that is named in the user's language has to be.
+        value=lambda tariff: tariff.country.lower(),
+    ),
+    GoeTariffDescription(
+        key="tariff_supplier",
+        translation_key="tariff_supplier",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda tariff: tariff.supplier,
+    ),
+    GoeTariffDescription(
+        key="tariff",
+        translation_key="tariff",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda tariff: tariff.name,
+    ),
+)
+"""The country, the supplier and the tariff the charger takes its prices from, as go-e's app
+shows them. The charger has only a number for them; the rest is in go-e's list of tariffs."""
+
 SENSORS = (
     *STATUS_AND_PLAN,
     *MEASURED,
@@ -370,7 +403,27 @@ async def async_setup_entry(
     """Add the sensors this charger has."""
     add_those_found(entry, async_add_entities, SENSORS,
                     lambda sensor, reading: sensor.exists(reading), GoeSensor)
+    add_those_found(entry, async_add_entities, TARIFF_SENSORS,
+                    lambda _, reading: PRICE_AREA in reading.values, GoeTariffSensor)
     async_add_entities([GoeConnectionSensor(entry.runtime_data)])
+
+
+class GoeTariffSensor(GoeEntity, SensorEntity):
+    """One thing about the tariff the charger is set to."""
+
+    follows_tariffs = True
+
+    def __init__(self, coordinator: GoeCoordinator, description: GoeTariffDescription) -> None:
+        """The sensor `description` tells of."""
+        super().__init__(coordinator, description)
+        self._value = description.value
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over what go-e's list says of the charger's price area; unknown for a tariff that
+        is not in the list, whose number the price area itself shows."""
+        tariff = tariffs_of(self.coordinator.hass).of(reading)
+        self._attr_native_value = None if tariff is None else self._value(tariff)[:LONGEST_STATE]
 
 
 class GoeConnectionSensor(GoeEntity, SensorEntity):
@@ -393,13 +446,14 @@ class GoeSensor(GoeEntity, SensorEntity):
         """The sensor `description` tells of."""
         super().__init__(coordinator, description)
         self._value = description.value
-        if description.key == "present_price":
-            self._attr_native_unit_of_measurement = price_unit(coordinator.hass)
+        self.follows_tariffs = description.key == "present_price"
         self.show(coordinator.data)
 
     def show(self, reading: Reading) -> None:
         """Take over what `reading` says of this sensor."""
         value, shown = self._value(reading), self._attr_native_value
+        if self.follows_tariffs:
+            self._attr_native_unit_of_measurement = price_unit(self.coordinator.hass, reading)
         # A moment is held still while the charger speaks of the same one.
         if not (isinstance(value, datetime) and isinstance(shown, datetime)
                 and abs(value - shown) <= SAME_MOMENT):

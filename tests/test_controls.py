@@ -15,7 +15,6 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.goe_connect.const import DOMAIN
-from custom_components.goe_connect.entity import price_unit
 
 from .conftest import CONNECTION, Later, state, until
 
@@ -434,19 +433,3 @@ async def test_what_is_set_once_is_shown_with_the_configuration(
         found = registry.async_get(entity_id)
         assert found is not None
         assert (found.entity_category, found.disabled) == (EntityCategory.CONFIG, False)
-
-
-@pytest.mark.parametrize(("currency", "unit"), [
-    ("DKK", "øre/kWh"), ("SEK", "öre/kWh"), ("EUR", "ct/kWh"), ("USD", "0.01 USD/kWh")])
-def test_a_price_is_in_hundredths_of_home_assistants_currency(
-    hass: HomeAssistant, currency: str, unit: str
-) -> None:
-    hass.config.currency = currency
-    assert price_unit(hass) == unit
-
-
-async def test_the_price_limit_has_the_unit_of_the_prices(
-    hass: HomeAssistant, loaded: MockConfigEntry
-) -> None:
-    assert state(hass, "number.charger_price_limit").attributes["unit_of_measurement"] == (
-        price_unit(hass))

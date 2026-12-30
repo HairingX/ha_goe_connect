@@ -360,6 +360,15 @@
       },
       "internet_time_status": {
         "default": "mdi:clock-check-outline"
+      },
+      "tariff_country": {
+        "default": "mdi:earth"
+      },
+      "tariff_supplier": {
+        "default": "mdi:transmission-tower"
+      },
+      "tariff": {
+        "default": "mdi:file-document-outline"
       }
     },
     "update": {
