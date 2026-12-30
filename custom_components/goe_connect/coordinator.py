@@ -62,6 +62,13 @@ def new_live(hass: HomeAssistant, host: str, password: str) -> LiveClient:
     return LiveClient(async_get_clientsession(hass), host, password)
 
 
+def _place(err: Exception) -> str:
+    """The kind of an unexpected error and where it was raised. Not its text, which is not known
+    to be free of the password or of what the charger sent."""
+    last = traceback.extract_tb(err.__traceback__)[-1]
+    return f"{type(err).__name__} in {last.name}, line {last.lineno}"
+
+
 async def asked[T](telling: Awaitable[T], host: str) -> T:
     """Wait for the charger at `host` to do as it is told, with its errors as Home Assistant's."""
     try:
@@ -125,6 +132,8 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         asked for before it came."""
         self._fault: str | None = None
         """The unexpected error of the live connection that was logged last."""
+        self._read_faults: set[str] = set()
+        """The unexpected errors of a live reading that were logged."""
         self.installing = False
         """Whether a firmware is being installed: the charger is then neither read nor followed."""
         self.serial = entry.unique_id or ""
@@ -156,6 +165,9 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
 
     async def _connect(self, live: LiveClient) -> None:
         """Try the live connection once. It keeps itself up once it is made."""
+        if self.installing:
+            # It was asked for just before the installing began; the reading afterwards asks anew.
+            return
         try:
             await live.start()
         except WrongPasswordError as err:
@@ -167,10 +179,8 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             self.events.add("live connection", err)
             self._try_later()
         except Exception as err:  # noqa: BLE001
-            # Whatever it is, the charger is read meanwhile. Not its text, which is not known to
-            # be free of the password.
-            last = traceback.extract_tb(err.__traceback__)[-1]
-            fault = f"{type(err).__name__} in {last.name}, line {last.lineno}"
+            # Whatever it is, the charger is read meanwhile.
+            fault = _place(err)
             self.events.add("live connection", f"unexpected: {fault}")
             if fault != self._fault:
                 self._fault = fault
@@ -204,12 +214,21 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             if self.installing:
                 pass
             elif self.charger.live:
-                # Not asked for: it is what the charger has sent. A reading that fails is asked
-                # for by the library instead.
+                # Not asked for: it is what the charger has sent.
                 try:
                     reading = await self._read()
-                except UpdateFailed as err:
-                    self.async_set_update_error(err)
+                except UpdateFailed:
+                    await self._ask_instead("a live reading failed")
+                except Exception as err:  # noqa: BLE001
+                    fault = _place(err)
+                    self.events.add("live reading", f"unexpected: {fault}")
+                    if fault not in self._read_faults:
+                        self._read_faults.add(fault)
+                        _LOGGER.error(
+                            "Unexpected error while reading what %s sent: %s. The charger is "
+                            "read every %d seconds instead, until it is connected to anew",
+                            self.name, fault, self._interval.total_seconds())
+                    await self._ask_instead(f"unexpected: {fault}")
                 else:
                     self._shown += 1
                     self.async_set_updated_data(reading)
@@ -218,6 +237,20 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
                 # and from then on at the interval.
                 await self.async_refresh()
             again = self._again
+
+    async def _ask_instead(self, why: str) -> None:
+        """After a live reading that failed: ask the charger now, and from then on at the
+        interval.
+
+        What it sent last is not shown as what it is now: the reading that is asked for shows
+        the charger, or that it cannot be read.
+        """
+        if self.charger.live:
+            # The library found nothing wrong with the connection; it is not read from until it
+            # is made anew.
+            self.charger.distrust_live(why)
+        self._pace(failed=True)
+        await self.async_refresh()
 
     def _pace(self, *, failed: bool = False) -> None:
         """Read the charger at the interval only while it is not followed live, and note when
@@ -249,7 +282,7 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         if charger.live_lacks:
             return "it lacks values that HTTP gives: " + ", ".join(charger.live_lacks)
         if charger.live_fault is not None:
-            return f"its values could not be read: {charger.live_fault}"
+            return f"it is not read from: {charger.live_fault}"
         return "it is not yet compared with what HTTP gives"
 
     async def _async_update_data(self) -> Reading:
@@ -262,12 +295,13 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             # lost again by itself; this is for one it has given up or never had.
             self._connecting = self.config_entry.async_create_background_task(
                 self.hass, self._connect(live), f"{self.name} live connection")
-        shown = self._shown
-        reading = await self._read()
-        if shown != self._shown:
-            # The live connection came meanwhile and has given a reading that is newer than this.
-            return self.data
-        return reading
+        while True:
+            shown = self._shown
+            reading = await self._read()
+            if shown == self._shown:
+                return reading
+            # The charger has sent a reading meanwhile, which is newer than this one. It is read
+            # anew and not taken from what is shown: a reading may have failed since.
 
     async def _read(self) -> Reading:
         """The charger as it is now, seen to be this charger; its errors as the coordinator's."""
@@ -339,6 +373,10 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         self.installing = True
         self._pace()
         try:
+            if self._connecting is not None and not self._connecting.done():
+                # A connection that is being made would be made while it installs.
+                self._connecting.cancel()
+                await asyncio.wait([self._connecting])
             if self.live is not None:
                 await self.live.stop()
             self.async_update_listeners()

@@ -81,7 +81,52 @@ async def test_a_followed_charger_is_set_and_shows_what_it_then_sends(
         blocking=True)
     assert charger.was_set == [("amp", 10)]
     assert state(hass, "number.charger_charging_current").state == "10.0"
-    assert charger.asked == asked
+    # Only what the setting is checked against is asked for; what it then is, the charger sends.
+    assert charger.asked == [*asked, ("var", "ama", "rbt")]
+    assert state(hass, CONNECTION).state == "live"
+
+
+async def test_a_setting_the_charger_does_not_send_is_shown_as_it_is(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The time stands still here, so nothing can be slept through.
+    monkeypatch.setattr("goe_connect._charger.LOOK_AGAIN", 0.0)
+    monkeypatch.setattr("goe_connect._charger.TAKES", 0.01)
+    charger.tells_changes = False
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.charger_charging_current", "value": 10},
+        blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state(hass, "number.charger_charging_current").state == "10.0"
+    # A connection that did not send one change is not trusted with the next.
+    assert state(hass, CONNECTION).state == "polling"
+    assert followed.runtime_data.not_live_because == (
+        "it is not read from: did not have a change of: amp")
+
+
+async def test_a_change_the_charger_did_not_send_is_found_and_the_charger_is_asked(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The library compares with HTTP every five minutes, and once more when a value differs;
+    here each time the charger sends something."""
+    monkeypatch.setattr("goe_connect._charger.CROSS_CHECK_EVERY", 0.0)
+    monkeypatch.setattr("goe_connect._charger.CHECK_AGAIN", 0.0)
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    coordinator = followed_entry.runtime_data
+    await until(lambda: coordinator.charger.live)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    charger.values["eto"] = 2_000_000
+    await charger.push({"amp": 7})
+    await until(lambda: state(hass, "number.charger_charging_current").state == "7.0")
+    assert (state(hass, ENERGY).state, state(hass, CONNECTION).state) == ("3041.04", "live")
+    await charger.push({"amp": 8})
+    await until(lambda: state(hass, ENERGY).state == "2000.0")
+    assert state(hass, CONNECTION).state == "polling"
+    assert coordinator.charger.live_differs == ("eto",)
+    assert coordinator.not_live_because == "it is not read from: did not have a change of: eto"
 
 
 async def test_changes_that_come_while_one_is_being_shown_are_not_lost(
@@ -290,15 +335,23 @@ async def test_setting_up_does_not_wait_for_the_live_connection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     start, go_on = LiveClient.start, asyncio.Event()
+    waited_out: list[None] = []
 
     async def slowly(self: LiveClient) -> None:
-        await go_on.wait()
+        # Not for ever: a setup that waits for it is to fail this test, not to hang it.
+        ends = real_seconds() + 3
+        while not go_on.is_set():
+            if real_seconds() >= ends:
+                waited_out.append(None)
+                break
+            await asyncio.sleep(0)
         await start(self)
 
     monkeypatch.setattr(LiveClient, "start", slowly)
     followed_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(followed_entry.entry_id)
     await hass.async_block_till_done()
+    assert not waited_out
     assert followed_entry.state is ConfigEntryState.LOADED
     assert (state(hass, CONNECTION).state, state(hass, ENERGY).state) == ("polling", "3041.04")
     assert followed_entry.runtime_data.not_live_because is None
@@ -412,7 +465,7 @@ async def test_a_live_reading_that_fails_gives_way_to_asking_the_charger(
     await until(lambda: state(hass, ENERGY).state == "2000.0")
     assert state(hass, CONNECTION).state == "polling"
     assert coordinator.not_live_because == (
-        "its values could not be read: NotAChargerError: the answer has no serial number, sse")
+        "it is not read from: NotAChargerError: the answer has no serial number, sse")
     assert _tries(followed)[-1]["error"] == coordinator.not_live_because
     charger.values["eto"] = 3_000_000
     await later()
@@ -422,17 +475,135 @@ async def test_a_live_reading_that_fails_gives_way_to_asking_the_charger(
 async def test_a_followed_charger_whose_reading_fails_is_tried_again_at_the_interval(
     hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
-    """It may have nothing new to send."""
+    """It may have nothing new to send, and what it sent is not trusted until it is connected
+    to anew."""
+    asked = len(charger.asked)
     await charger.push({"sse": "000002"})
     await until(lambda: state(hass, ENERGY).state == STATE_UNAVAILABLE)
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert state(hass, CONNECTION).state == STATE_UNAVAILABLE
-    assert followed.runtime_data.update_interval is not None
+    # It was asked at once, and is asked again at the interval.
+    at_once = len(charger.asked)
+    assert at_once > asked
     await later()
+    assert len(charger.asked) > at_once
     assert state(hass, ENERGY).state == STATE_UNAVAILABLE
-    await charger.push({"sse": SERIAL})
-    await until(lambda: state(hass, ENERGY).state == "3041.04")
-    assert state(hass, CONNECTION).state == "live"
+    assert followed.runtime_data.not_live_because == "it is not read from: a live reading failed"
+    charger.values["sse"] = SERIAL
+    await later()
+    assert (state(hass, ENERGY).state, state(hass, CONNECTION).state) == ("3041.04", "polling")
+    await charger.drop()
+    # The pause before it connects anew starts when it has seen the connection end.
+    await until(lambda: not followed.runtime_data.live.ready)
+    await later()
+    await until(lambda: state(hass, CONNECTION).state == "live")
     assert followed.runtime_data.update_interval is None
+
+
+async def test_a_live_reading_and_an_answer_that_both_fail_are_tried_again_at_the_interval(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger, later: Later,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = followed.runtime_data
+    read = coordinator.live.read
+
+    async def without_a_serial(keys: object = None) -> Mapping[str, object]:
+        return {**await read(), "sse": None}
+
+    monkeypatch.setattr(coordinator.live, "read", without_a_serial)
+    charger.answer = (503, "")
+    await charger.push({"eto": 2_000_000})
+    await until(lambda: state(hass, ENERGY).state == STATE_UNAVAILABLE)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # The library's own reason is kept.
+    assert coordinator.not_live_because == (
+        "it is not read from: NotAChargerError: the answer has no serial number, sse")
+    charger.answer = None
+    await later()
+    assert (state(hass, ENERGY).state, state(hass, CONNECTION).state) == ("2000.0", "polling")
+
+
+async def test_an_unexpected_fault_of_a_live_reading_is_logged_once_and_the_charger_asked(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger, later: Later,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    coordinator = followed.runtime_data
+
+    async def faulty(keys: object = None) -> Mapping[str, object]:
+        raise RuntimeError(f"it says {PASSWORD}")
+
+    def errors() -> list[logging.LogRecord]:
+        # Only the integration's own: others log by the clock, which the test moves.
+        return [record for record in caplog.records if record.levelno == logging.ERROR
+                and record.name.startswith("custom_components.goe_connect")]
+
+    place = "RuntimeError in faulty, line " + str(faulty.__code__.co_firstlineno + 1)
+    for energy, shown in ((2_000_000, "2000.0"), (3_000_000, "3000.0")):
+        asked = len(charger.asked)
+        with monkeypatch.context() as patched:
+            patched.setattr(coordinator.live, "read", faulty)
+            await charger.push({"eto": energy})
+            # Not what it sent before: it is asked at once.
+            await until(lambda: state(hass, ENERGY).state == shown)
+            await hass.async_block_till_done(wait_background_tasks=True)
+        assert len(charger.asked) > asked
+        assert state(hass, CONNECTION).state == "polling"
+        assert coordinator.not_live_because == f"it is not read from: unexpected: {place}"
+        assert coordinator.update_interval is not None
+        # Once for each kind of fault, and never its text.
+        assert len(errors()) == 1 and place in errors()[0].getMessage()
+        assert PASSWORD not in caplog.text
+        await charger.drop()
+        # The pause before it connects anew starts when it has seen the connection end.
+        await until(lambda: not coordinator.live.ready)
+        await later()
+        await until(lambda: state(hass, CONNECTION).state == "live")
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert [event["error"] for event in coordinator.events.all()
+            if event["what"] == "live reading"] == 2 * [f"unexpected: {place}"]
+
+
+async def test_what_is_shown_is_not_given_as_new_after_a_reading_that_failed(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reading is under way while the charger sends a newer one, and then one that fails."""
+    noted = module.async_note_firmware
+    noting, go_on = asyncio.Event(), asyncio.Event()
+    held = False
+
+    async def slowly(*told: Any) -> None:
+        if not held:
+            raise ResponseError("not now")
+        noting.set()
+        await go_on.wait()
+        await noted(*told)
+
+    monkeypatch.setattr(module, "async_note_firmware", slowly)
+    monkeypatch.setattr(module, "NOTE_TRIES", 100)
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: state(hass, CONNECTION).state == "live")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    coordinator = followed_entry.runtime_data
+    held = True
+    reading = hass.async_create_task(coordinator.async_refresh())
+    succeeded: list[bool] = []
+    try:
+        await until(noting.is_set)
+        await charger.push({"eto": 4_000_000})
+        await until(lambda: state(hass, ENERGY).state == "4000.0")
+        await charger.push({"sse": "000002"})
+        await until(lambda: not coordinator.charger.live)
+        followed_entry.async_on_unload(coordinator.async_add_listener(
+            lambda: succeeded.append(coordinator.last_update_success)))
+    finally:
+        # Home Assistant waits for it when the test ends.
+        go_on.set()
+    await reading
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert succeeded == [False]
+    assert state(hass, ENERGY).state == STATE_UNAVAILABLE
 
 
 async def test_the_seldom_values_are_asked_for_anew_after_the_charger_was_followed(

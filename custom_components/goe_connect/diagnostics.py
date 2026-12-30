@@ -70,6 +70,8 @@ def _connection(coordinator: GoeCoordinator) -> dict[str, Any]:
             "connected": live.ready,
             "connections": live.connections,
             "lacks": list(coordinator.charger.live_lacks),
+            "did_not_send": list(coordinator.charger.live_differs),
+            "sent_late": list(coordinator.charger.live_behind),
             "longest_silence": round(live.longest_silence, 3),
             "frames_not_understood": live.not_understood,
             "writes_answered": live.writes_answered,

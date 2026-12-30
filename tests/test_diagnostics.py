@@ -74,6 +74,7 @@ async def test_it_tells_what_the_live_connection_does_and_never_the_password(
     assert told == {
         "kind": "live", "password_given": True, "password_refused": False,
         "not_live_because": None, "connected": True, "connections": 1, "lacks": [],
+        "did_not_send": [], "sent_late": [],
         "frames_not_understood": 1,
         "writes_answered": 0, "writes_answered_around": 0, "writes_unanswered": 0,
         "full_status": sorted(set(charger.values) - {"zzz", "only_answered"}),
