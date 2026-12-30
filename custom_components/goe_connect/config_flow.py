@@ -10,6 +10,7 @@ from typing import Any, Final, cast
 
 import probatio
 from goe_connect import (
+    NUMBERS,
     PRIVATE_TEXTS,
     CannotConnectError,
     Charger,
@@ -44,6 +45,7 @@ from .const import (
     MIN_UPDATE_INTERVAL,
 )
 from .coordinator import GoeConfigEntry, new_charger, new_live
+from .tariffs import PRICE_AREA, tariffs_of
 from .mapping import Values, async_add_note, found_changes, made_test, shown_value
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,6 +83,12 @@ PLACE: Final = "place"
 PASSWORD: Final = "password"
 CARD_NUMBER: Final = "card_number"
 CARDS: Final = 10
+
+COUNTRY: Final = "country"
+SUPPLIER: Final = "supplier"
+TARIFF: Final = "tariff"
+PRICE_AREA_SETTING: Final = next(each for each in NUMBERS if each.key == PRICE_AREA)
+"""The charger's setting that a tariff's number is."""
 
 WHAT: Final = "what"
 VALUE: Final = "value"
@@ -194,6 +202,12 @@ def choice(options: Sequence[str] | Sequence[dict[str, str]], names: str | None 
     if names is not None:
         config["translation_key"] = names
     return cast(Any, selector).SelectSelector(selector.SelectSelectorConfig(**config))
+
+
+def dropdown(options: Sequence[str] | Sequence[dict[str, str]]) -> Any:
+    """A list to choose one of `options` from, which can be long and is shown as they are named."""
+    return cast(Any, selector).SelectSelector(selector.SelectSelectorConfig(
+        options=cast(Any, options), mode=selector.SelectSelectorMode.DROPDOWN))
 
 
 async def _told(telling: Awaitable[None], field: str) -> dict[str, str]:
@@ -393,12 +407,15 @@ class GoeOptionsFlow(OptionsFlow):
         self._found: tuple[ValueChange, ...] = ()
         self._fitting: list[str] = []
         """The values that go with what was kept last, as shown."""
+        self._country = ""
+        """The country whose tariffs are chosen among."""
+        self._supplier = ""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to do."""
         return self.async_show_menu(
             step_id="init", menu_options=[
-                "settings", "installer", "connection", "network", "card", "map"])
+                "settings", "tariff", "installer", "connection", "network", "card", "map"])
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -470,6 +487,68 @@ class GoeOptionsFlow(OptionsFlow):
             probatio.Required(PLACE): choice([str(card) for card in range(1, CARDS + 1)]),
             probatio.Required(CARD_NUMBER): HIDDEN,
         }))
+
+    async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose the country of the electricity tariff, as the first of the three steps go-e's
+        app has: country, supplier, tariff."""
+        known = tariffs_of(self.hass).known
+        if user_input is not None:
+            self._country = user_input[COUNTRY]
+            return await self.async_step_tariff_supplier()
+        entry: GoeConfigEntry = self.config_entry
+        reading = entry.runtime_data.data
+        if PRICE_AREA not in reading.values:
+            return self.async_abort(reason="no_tariff")
+        now = tariffs_of(self.hass).of(reading)
+        schema = probatio.Schema({
+            probatio.Required(COUNTRY): cast(Any, selector).CountrySelector(
+                selector.CountrySelectorConfig(countries=known.countries())),
+        })
+        return self.async_show_form(
+            step_id="tariff", data_schema=self.add_suggested_values_to_schema(
+                schema, {} if now is None else {COUNTRY: now.country}))
+
+    async def async_step_tariff_supplier(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the supplier, among those of the country."""
+        if user_input is not None:
+            self._supplier = user_input[SUPPLIER]
+            return await self.async_step_tariff_name()
+        entry: GoeConfigEntry = self.config_entry
+        now = tariffs_of(self.hass).of(entry.runtime_data.data)
+        suppliers = tariffs_of(self.hass).known.suppliers(self._country)
+        suggested = {SUPPLIER: now.supplier} if now is not None and now.supplier in suppliers else {}
+        schema = probatio.Schema({probatio.Required(SUPPLIER): dropdown(suppliers)})
+        return self.async_show_form(
+            step_id="tariff_supplier",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested))
+
+    async def async_step_tariff_name(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the tariff, among those of the supplier, and set the charger to it."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = await _told(
+                self._charger().set(PRICE_AREA_SETTING, int(user_input[TARIFF])), TARIFF)
+            if not errors:
+                entry: GoeConfigEntry = self.config_entry
+                await entry.runtime_data.async_refresh()
+                return self.async_abort(reason="tariff_set")
+        offered = tariffs_of(self.hass).known.of(self._country, self._supplier)
+        names = [each.name for each in offered]
+        # Two tariffs of a supplier can have the same name; their numbers tell them apart.
+        options = [{"value": str(each.id),
+                    "label": each.name if names.count(each.name) == 1 else f"{each.name} ({each.id})"}
+                   for each in offered]
+        entry = self.config_entry
+        now = tariffs_of(self.hass).of(entry.runtime_data.data)
+        suggested = {TARIFF: str(now.id)} if now is not None and now in offered else {}
+        schema = probatio.Schema({probatio.Required(TARIFF): dropdown(options)})
+        return self.async_show_form(
+            step_id="tariff_name", errors=errors,
+            data_schema=self.add_suggested_values_to_schema(schema, suggested))
 
     def _charger(self) -> Charger:
         entry: GoeConfigEntry = self.config_entry

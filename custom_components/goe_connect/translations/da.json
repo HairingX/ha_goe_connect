@@ -78,6 +78,7 @@
         "title": "go-e Connect",
         "menu_options": {
           "settings": "Indstillinger",
+          "tariff": "Elaftale",
           "map": "Kortlæg laderen",
           "connection": "Servere og grupper",
           "installer": "Forbruger eller installatør",
@@ -203,6 +204,26 @@
         "data_description": {
           "card_number": "Med tal og bogstaverne A til F, for eksempel 04A1B2C3."
         }
+      },
+      "tariff": {
+        "title": "Elaftale: land",
+        "description": "Hvor laderen henter sine fleksible priser, valgt i tre trin som i go-e's app: land, leverandør, elaftale.",
+        "data": {
+          "country": "Land"
+        }
+      },
+      "tariff_supplier": {
+        "title": "Elaftale: leverandør",
+        "data": {
+          "supplier": "Leverandør"
+        }
+      },
+      "tariff_name": {
+        "title": "Elaftale",
+        "description": "Laderen sættes til den elaftale, du vælger, og henter sine priser fra den.",
+        "data": {
+          "tariff": "Elaftale"
+        }
       }
     },
     "error": {
@@ -222,7 +243,9 @@
       "mapping_saved": "Tak. Det, du har fundet, ligger i laderens diagnosefil. Hent den under de tre prikker på integrationens side, og vedhæft den til en mapping report på GitHub.",
       "network_set": "Laderen har netværket nu.",
       "card_set": "Laderen har nummeret nu.",
-      "connection_set": "Laderen har fået det."
+      "connection_set": "Laderen har fået det.",
+      "tariff_set": "Laderen har elaftalen nu.",
+      "no_tariff": "Denne lader har ingen elaftale at vælge."
     }
   },
   "entity": {
@@ -733,6 +756,45 @@
           "set": "Stillet",
           "setting": "Bliver stillet"
         }
+      },
+      "tariff_country": {
+        "name": "Prisland",
+        "state": {
+          "at": "Østrig",
+          "be": "Belgien",
+          "bg": "Bulgarien",
+          "ch": "Schweiz",
+          "cz": "Tjekkiet",
+          "de": "Tyskland",
+          "dk": "Danmark",
+          "ee": "Estland",
+          "es": "Spanien",
+          "fi": "Finland",
+          "fr": "Frankrig",
+          "gb": "Storbritannien",
+          "gr": "Grækenland",
+          "hr": "Kroatien",
+          "hu": "Ungarn",
+          "it": "Italien",
+          "lt": "Litauen",
+          "lv": "Letland",
+          "me": "Montenegro",
+          "nl": "Holland",
+          "no": "Norge",
+          "pl": "Polen",
+          "pt": "Portugal",
+          "ro": "Rumænien",
+          "rs": "Serbien",
+          "se": "Sverige",
+          "si": "Slovenien",
+          "sk": "Slovakiet"
+        }
+      },
+      "tariff_supplier": {
+        "name": "Elleverandør"
+      },
+      "tariff": {
+        "name": "Elaftale"
       }
     },
     "update": {

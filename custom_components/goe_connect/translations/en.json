@@ -78,6 +78,7 @@
         "title": "go-e Connect",
         "menu_options": {
           "settings": "Settings",
+          "tariff": "Electricity tariff",
           "map": "Map the charger",
           "connection": "Servers and groups",
           "installer": "Consumer or installer",
@@ -203,6 +204,26 @@
         "data_description": {
           "card_number": "With digits and the letters A to F, such as 04A1B2C3."
         }
+      },
+      "tariff": {
+        "title": "Electricity tariff: country",
+        "description": "Where the charger takes its flexible prices from, chosen in three steps as in go-e's app: country, supplier, tariff.",
+        "data": {
+          "country": "Country"
+        }
+      },
+      "tariff_supplier": {
+        "title": "Electricity tariff: supplier",
+        "data": {
+          "supplier": "Supplier"
+        }
+      },
+      "tariff_name": {
+        "title": "Electricity tariff",
+        "description": "The charger is set to the tariff you choose, and takes its prices from it.",
+        "data": {
+          "tariff": "Tariff"
+        }
       }
     },
     "error": {
@@ -222,7 +243,9 @@
       "mapping_saved": "Thank you. What you found is in the charger's diagnostics. Download them from the three dots on the integration's page, and attach them to a mapping report on GitHub.",
       "network_set": "The charger has the network now.",
       "card_set": "The charger has the number now.",
-      "connection_set": "The charger has it now."
+      "connection_set": "The charger has it now.",
+      "tariff_set": "The charger has the tariff now.",
+      "no_tariff": "This charger has no electricity tariff to choose."
     }
   },
   "entity": {
@@ -733,6 +756,45 @@
           "set": "Set",
           "setting": "Being set"
         }
+      },
+      "tariff_country": {
+        "name": "Price country",
+        "state": {
+          "at": "Austria",
+          "be": "Belgium",
+          "bg": "Bulgaria",
+          "ch": "Switzerland",
+          "cz": "Czechia",
+          "de": "Germany",
+          "dk": "Denmark",
+          "ee": "Estonia",
+          "es": "Spain",
+          "fi": "Finland",
+          "fr": "France",
+          "gb": "United Kingdom",
+          "gr": "Greece",
+          "hr": "Croatia",
+          "hu": "Hungary",
+          "it": "Italy",
+          "lt": "Lithuania",
+          "lv": "Latvia",
+          "me": "Montenegro",
+          "nl": "Netherlands",
+          "no": "Norway",
+          "pl": "Poland",
+          "pt": "Portugal",
+          "ro": "Romania",
+          "rs": "Serbia",
+          "se": "Sweden",
+          "si": "Slovenia",
+          "sk": "Slovakia"
+        }
+      },
+      "tariff_supplier": {
+        "name": "Electricity supplier"
+      },
+      "tariff": {
+        "name": "Electricity tariff"
       }
     },
     "update": {

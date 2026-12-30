@@ -9,6 +9,7 @@ from datetime import timedelta
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from goe_connect import CannotConnectError, Tariffs, parse_tariffs
 from goe_connect.testing import SimulatedCharger
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, State
@@ -21,6 +22,9 @@ SERIAL = "123456"
 TITLE = "Charger"
 PASSWORD = "the charger's own"
 CONNECTION = "sensor.charger_connection"
+
+ASKED: list[int] = []
+"""Each time go-e's list of tariffs was asked for in the test under way."""
 
 type Later = Callable[..., Awaitable[None]]
 
@@ -75,6 +79,23 @@ def every_value_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
     A test of when they are read sets it back.
     """
     monkeypatch.setattr("goe_connect._charger.MORE_EVERY", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def go_es_list(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """What go-e's server answers when its list of tariffs is asked for; no test reaches the real
+    one. Empty, it does not answer. Each reading is noted in `ASKED`."""
+    answers: list[object] = []
+    ASKED.clear()
+
+    async def fetch(_: object) -> Tariffs:
+        ASKED.append(len(ASKED) + 1)
+        if not answers:
+            raise CannotConnectError("no internet in a test")
+        return parse_tariffs(answers[-1])
+
+    monkeypatch.setattr("custom_components.goe_connect.tariffs.fetch_tariffs", fetch)
+    return answers
 
 
 @pytest.fixture
