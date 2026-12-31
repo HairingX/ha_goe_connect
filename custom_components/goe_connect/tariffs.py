@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from goe_connect import (
     GoeError,
@@ -61,6 +61,8 @@ class TariffList:
         """How many tariffs came with the library."""
         self.fetched: Tariffs | None = None
         """Those read from go-e over time, as they are kept in the file."""
+        self.present: frozenset[int] | None = None
+        """The numbers of the tariffs in go-e's list as it was last read; None before it was."""
         self.fetched_at: datetime | None = None
         """When go-e's list was last read."""
         self.fetch_error: str | None = None
@@ -82,6 +84,9 @@ class TariffList:
         except NotATariffListError:
             # A file that cannot be read is as no file: go-e's list is read anew.
             return
+        present: Any = stored.get("present")
+        if isinstance(present, list):
+            self.present = frozenset(cast(list[int], present))
         self.fetched_at = dt_util.parse_datetime(str(stored.get("fetched_at")))
         self.known = bundled.with_newer(self.fetched)
 
@@ -103,10 +108,12 @@ class TariffList:
             return
         self.fetch_error = None
         self.fetched = newer if self.fetched is None else self.fetched.with_newer(newer)
+        self.present = frozenset(newer.by_id)
         self.fetched_at = dt_util.utcnow()
         self.known = self.known.with_newer(newer)
         await self._store.async_save(
-            {"fetched_at": self.fetched_at.isoformat(), "tariffs": self.fetched.stored()})
+            {"fetched_at": self.fetched_at.isoformat(), "tariffs": self.fetched.stored(),
+             "present": sorted(self.present)})
         for listener in list(self._listeners):
             listener()
 
@@ -130,12 +137,22 @@ class TariffList:
         """The tariff the charger is set to; None for one that is not known."""
         return self.known.get(reading.values.get(PRICE_AREA))
 
+    def offers(self, tariff: Tariff) -> bool:
+        """Whether go-e still has a tariff in its list, as far as is known."""
+        return self.present is None or tariff.id in self.present
+
+    def to_choose(self) -> Tariffs:
+        """The tariffs a charger can be set to: not those go-e has taken off its list, which stay
+        known for a charger that is set to one of them."""
+        return Tariffs(by_id={each.id: each for each in self.known if self.offers(each)})
+
     def told(self) -> Plain:
         """What the diagnostics tell of the list."""
         return {
             "known": len(self.known),
             "came_with_the_library": self.bundled,
             "read_from_go_e": 0 if self.fetched is None else len(self.fetched),
+            "taken_off_by_go_e": len(self.known) - len(self.to_choose()),
             "read_at": None if self.fetched_at is None else self.fetched_at.isoformat(),
             "not_read_because": self.fetch_error,
         }

@@ -83,7 +83,8 @@
           "connection": "Servers and groups",
           "installer": "Consumer or installer",
           "network": "Wi-Fi networks",
-          "card": "Number of a card"
+          "card": "Number of a card",
+          "power": "The house's power"
         }
       },
       "settings": {
@@ -224,6 +225,21 @@
         "data": {
           "tariff": "Tariff"
         }
+      },
+      "power": {
+        "title": "The house's power",
+        "description": "Choose the sensors of your house's power, and Home Assistant sends them to the charger every 5 seconds, so that it can charge with surplus solar power. Leave the grid empty to send nothing.",
+        "data": {
+          "grid_power": "Grid",
+          "grid_reversed": "The grid sensor is above 0 when power is fed in",
+          "solar_power": "Solar panels",
+          "battery_power": "Home battery",
+          "battery_reversed": "The battery sensor is above 0 while it charges"
+        },
+        "data_description": {
+          "grid_power": "Above 0 when power is taken from the grid.",
+          "battery_power": "Above 0 when the battery gives power."
+        }
       }
     },
     "error": {
@@ -306,6 +322,12 @@
       },
       "ground_check_off": {
         "name": "Ground check off"
+      },
+      "http": {
+        "name": "HTTP"
+      },
+      "unbalanced_load_limited": {
+        "name": "Phase-load imbalance limited"
       }
     },
     "sensor": {
@@ -448,6 +470,9 @@
       },
       "planned_slots": {
         "name": "Planned slots"
+      },
+      "clock_synchronised": {
+        "name": "Clock last synchronised"
       },
       "planned_deadline": {
         "name": "Planned deadline"
@@ -807,6 +832,27 @@
       },
       "tariff": {
         "name": "Electricity tariff"
+      },
+      "clock_ahead": {
+        "name": "Clock deviation"
+      },
+      "host_name": {
+        "name": "Host name"
+      },
+      "local_time": {
+        "name": "Local time"
+      },
+      "country": {
+        "name": "Country"
+      },
+      "unbalanced_load_limit": {
+        "name": "Phase-load imbalance limit"
+      },
+      "unbalanced_load_limit_power": {
+        "name": "Phase-load imbalance limit by power"
+      },
+      "relay_feedback": {
+        "name": "Relay feedback"
       }
     },
     "update": {
@@ -885,7 +931,7 @@
         "name": "Button step {number}"
       },
       "adapter_limit_1_phase": {
-        "name": "Adapter limit on one phase"
+        "name": "Maximum 1-phase charging current"
       },
       "adapter_limit_3_phase": {
         "name": "Adapter limit on three phases"
@@ -1155,11 +1201,11 @@
         }
       },
       "force": {
-        "name": "Start or stop by hand",
+        "name": "Force state",
         "state": {
-          "neutral": "Neither",
-          "off": "Stopped",
-          "on": "Started"
+          "neutral": "Neutral",
+          "off": "Force off",
+          "on": "Force on"
         }
       },
       "phases": {
@@ -1426,7 +1472,7 @@
         "name": "End the delay after plugging in"
       },
       "set_clock": {
-        "name": "Set the clock"
+        "name": "Set the clock to Home Assistant's"
       },
       "card_learn": {
         "name": "Learn the last read card as card {number}"
@@ -1439,6 +1485,9 @@
       },
       "restart": {
         "name": "Restart the charger"
+      },
+      "sync_clock": {
+        "name": "Sync clock from the internet"
       }
     }
   },
@@ -1601,6 +1650,24 @@
           "description": "Which rule."
         }
       }
+    }
+  },
+  "issues": {
+    "http_silent": {
+      "title": "{name} does not answer over HTTP",
+      "description": "The charger is followed live, but its web server has not answered for 10 minutes. Its values are shown, but it cannot be set from Home Assistant.\n\nSee in go-e's app that the local HTTP API v2 is on. If it is, restart the charger."
+    },
+    "clock_wrong": {
+      "title": "The clock of {name} is wrong",
+      "description": "It is {seconds} seconds off. The charger chooses the cheap hours by its own clock.\n\nPress *Sync clock from the internet*, or *Set the clock to Home Assistant's* for a charger without the internet."
+    },
+    "not_followed": {
+      "title": "{name} cannot be followed live",
+      "description": "There is a live connection, but it lacks some of the charger's values, so the charger is asked at the interval instead.\n\nRestart the charger. If that does not help, report it with the diagnostics, which tell what is missing."
+    },
+    "tariff_gone": {
+      "title": "The tariff of {name} is no longer in go-e's list",
+      "description": "go-e has taken it off its list, so the charger may get no new prices.\n\nChoose another under *Configure* > *Electricity tariff*."
     }
   }
 }

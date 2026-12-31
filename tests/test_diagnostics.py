@@ -80,6 +80,7 @@ async def test_it_tells_what_the_live_connection_does_and_never_the_password(
         "full_status": sorted(set(charger.values) - {"zzz", "only_answered"}),
         "only_over_http": ["only_answered"],
         "only_live": ["only_sent"],
+        "values_only_live": {},
         "live_but_not_in_the_full_status": ["only_sent", "zzz"],
         "differs_from_http_both_times": [],
         "how_they_differ": {},

@@ -75,9 +75,7 @@ rules:
   exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
-  repair-issues:
-    status: exempt
-    comment: Nothing the charger reports needs its owner to act in Home Assistant.
+  repair-issues: done
   stale-devices:
     status: exempt
     comment: An entry is one charger, removed with it.

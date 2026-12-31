@@ -82,6 +82,13 @@ def every_value_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The charger is only checked once when it is set up, so that what else is asked for can be
+    counted. A test of the checks makes them itself."""
+    monkeypatch.setattr("custom_components.goe_connect.coordinator.CHECK_EVERY", timedelta(days=9))
+
+
+@pytest.fixture(autouse=True)
 def go_es_list(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     """What go-e's server answers when its list of tariffs is asked for; no test reaches the real
     one. Empty, it does not answer. Each reading is noted in `ASKED`."""

@@ -123,3 +123,46 @@ async def test_when_the_prices_came_is_kept_over_a_restart(
     await hass.async_block_till_done(wait_background_tasks=True)
     await _sent(hass, followed_entry, charger, _prices(0, 3))
     assert datetime.fromisoformat(state(hass, UPDATED).state) == came
+
+
+CLOCK = "sensor.charger_clock_last_synchronised"
+
+
+async def _status(hass: HomeAssistant, entry: MockConfigEntry, charger: SimulatedCharger,
+                  status: int) -> None:
+    await charger.push({"tsss": status})
+    await until(lambda: entry.runtime_data.data.values.get("tsss") == status)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_when_the_charger_set_its_clock_is_noted_the_second_it_says_so(
+    hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    assert state(hass, CLOCK).state == STATE_UNKNOWN
+    freezer.tick(1)
+    now = datetime.now(UTC).replace(microsecond=0)
+    await _status(hass, followed, charger, 1)
+    assert datetime.fromisoformat(state(hass, CLOCK).state) == now
+    # It says so for a second only: that it no longer does changes nothing.
+    freezer.tick(1)
+    await _status(hass, followed, charger, 0)
+    assert datetime.fromisoformat(state(hass, CLOCK).state) == now
+    freezer.tick(1)
+    await _status(hass, followed, charger, 1)
+    assert datetime.fromisoformat(state(hass, CLOCK).state) > now
+
+
+async def test_when_the_charger_set_its_clock_is_kept_over_a_restart(
+    hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger
+) -> None:
+    was = datetime(2026, 12, 31, 10, 19, 2, tzinfo=UTC)
+    mock_restore_cache_with_extra_data(hass, [(
+        State(CLOCK, was.isoformat()),
+        {"native_value": {"__type": "<class 'datetime.datetime'>", "isoformat": was.isoformat()},
+         "native_unit_of_measurement": None})])
+    followed_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(followed_entry.entry_id)
+    await until(lambda: followed_entry.runtime_data.charger.live)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert datetime.fromisoformat(state(hass, CLOCK).state) == was

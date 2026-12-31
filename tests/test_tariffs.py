@@ -337,3 +337,14 @@ class TestChoosingATariff:
         await _set_up(hass, config_entry)
         end = await _options(hass, config_entry)
         assert (end["type"], end["reason"]) == (FlowResultType.ABORT, "no_tariff")
+
+
+async def test_what_go_e_has_now_is_kept_over_a_restart(
+    hass: HomeAssistant, config_entry: MockConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    _kept(hass_storage, [NEW, OTHER], timedelta(days=1))
+    hass_storage[KEPT]["data"]["present"] = [9999]
+    await _set_up(hass, config_entry)
+    tariffs = tariffs_of(hass)
+    assert [each.id for each in tariffs.to_choose()] == [9999]
+    assert tariffs.known.get(9998) is not None

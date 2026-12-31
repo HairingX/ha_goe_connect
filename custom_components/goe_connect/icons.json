@@ -57,6 +57,12 @@
       },
       "ground_check_off": {
         "default": "mdi:earth-off"
+      },
+      "http": {
+        "default": "mdi:web"
+      },
+      "unbalanced_load_limited": {
+        "default": "mdi:scale-unbalanced"
       }
     },
     "sensor": {
@@ -96,6 +102,9 @@
       },
       "planned_slots": {
         "default": "mdi:timeline-clock-outline"
+      },
+      "clock_synchronised": {
+        "default": "mdi:clock-check"
       },
       "planned_deadline": {
         "default": "mdi:clock-check-outline"
@@ -381,6 +390,27 @@
       },
       "tariff": {
         "default": "mdi:file-document-outline"
+      },
+      "clock_ahead": {
+        "default": "mdi:clock-alert-outline"
+      },
+      "host_name": {
+        "default": "mdi:tag-text-outline"
+      },
+      "local_time": {
+        "default": "mdi:clock-outline"
+      },
+      "country": {
+        "default": "mdi:flag"
+      },
+      "unbalanced_load_limit": {
+        "default": "mdi:scale-unbalanced"
+      },
+      "unbalanced_load_limit_power": {
+        "default": "mdi:scale-unbalanced"
+      },
+      "relay_feedback": {
+        "default": "mdi:electric-switch"
       }
     },
     "update": {
@@ -893,6 +923,9 @@
       },
       "restart": {
         "default": "mdi:restart"
+      },
+      "sync_clock": {
+        "default": "mdi:cloud-clock"
       }
     }
   },

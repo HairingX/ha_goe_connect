@@ -23,6 +23,7 @@ from goe_connect import (
     WrongPasswordError,
     unnamed,
 )
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigFlow,
@@ -37,6 +38,11 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_BATTERY_POWER,
+    CONF_BATTERY_REVERSED,
+    CONF_GRID_POWER,
+    CONF_GRID_REVERSED,
+    CONF_SOLAR_POWER,
     CONF_INSTALLER,
     CONF_UPDATE_INTERVAL,
     DEFAULT_UPDATE_INTERVAL,
@@ -53,6 +59,20 @@ _LOGGER = logging.getLogger(__name__)
 # Home Assistant's own type of a selector is not complete.
 HIDDEN: Any = cast(Any, selector).TextSelector(
     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
+
+POWER_SENSOR: Any = cast(Any, selector).EntitySelector(selector.EntitySelectorConfig(
+    filter=selector.EntityWithDeviceFilterSelectorConfig(
+        domain="sensor", device_class=SensorDeviceClass.POWER)))
+
+POWER_SCHEMA = probatio.Schema({
+    probatio.Optional(CONF_GRID_POWER): POWER_SENSOR,
+    probatio.Optional(CONF_GRID_REVERSED, default=False): bool,
+    probatio.Optional(CONF_SOLAR_POWER): POWER_SENSOR,
+    probatio.Optional(CONF_BATTERY_POWER): POWER_SENSOR,
+    probatio.Optional(CONF_BATTERY_REVERSED, default=False): bool,
+})
+POWER_OPTIONS = frozenset({CONF_GRID_POWER, CONF_GRID_REVERSED, CONF_SOLAR_POWER, CONF_BATTERY_POWER,
+                           CONF_BATTERY_REVERSED})
 
 PASSWORD_SCHEMA = probatio.Schema({probatio.Optional(CONF_PASSWORD): HIDDEN})
 """The charger's own password, with which it is followed live. Without it the charger is read."""
@@ -415,7 +435,7 @@ class GoeOptionsFlow(OptionsFlow):
         """Choose what to do."""
         return self.async_show_menu(
             step_id="init", menu_options=[
-                "settings", "tariff", "installer", "connection", "network", "card", "map"])
+                "settings", "tariff", "power", "installer", "connection", "network", "card", "map"])
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -432,6 +452,18 @@ class GoeOptionsFlow(OptionsFlow):
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
         )
+
+    async def async_step_power(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose the sensors of the house's power that are sent to the charger."""
+        if user_input is not None:
+            # A field that was emptied is not in the answer, and is no longer sent.
+            kept = {key: value for key, value in self.config_entry.options.items()
+                    if key not in POWER_OPTIONS}
+            chosen = user_input if CONF_GRID_POWER in user_input else {}
+            return self.async_create_entry(data={**kept, **chosen})
+        return self.async_show_form(
+            step_id="power",
+            data_schema=self.add_suggested_values_to_schema(POWER_SCHEMA, self.config_entry.options))
 
     async def async_step_installer(
         self, user_input: dict[str, Any] | None = None
@@ -491,7 +523,7 @@ class GoeOptionsFlow(OptionsFlow):
     async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose the country of the electricity tariff, as the first of the three steps go-e's
         app has: country, supplier, tariff."""
-        known = tariffs_of(self.hass).known
+        known = tariffs_of(self.hass).to_choose()
         if user_input is not None:
             self._country = user_input[COUNTRY]
             return await self.async_step_tariff_supplier()
@@ -506,7 +538,8 @@ class GoeOptionsFlow(OptionsFlow):
         })
         return self.async_show_form(
             step_id="tariff", data_schema=self.add_suggested_values_to_schema(
-                schema, {} if now is None else {COUNTRY: now.country}))
+                schema, {COUNTRY: now.country}
+                if now is not None and now.country in known.countries() else {}))
 
     async def async_step_tariff_supplier(
         self, user_input: dict[str, Any] | None = None
@@ -517,7 +550,7 @@ class GoeOptionsFlow(OptionsFlow):
             return await self.async_step_tariff_name()
         entry: GoeConfigEntry = self.config_entry
         now = tariffs_of(self.hass).of(entry.runtime_data.data)
-        suppliers = tariffs_of(self.hass).known.suppliers(self._country)
+        suppliers = tariffs_of(self.hass).to_choose().suppliers(self._country)
         suggested = {SUPPLIER: now.supplier} if now is not None and now.supplier in suppliers else {}
         schema = probatio.Schema({probatio.Required(SUPPLIER): dropdown(suppliers)})
         return self.async_show_form(
@@ -536,7 +569,7 @@ class GoeOptionsFlow(OptionsFlow):
                 entry: GoeConfigEntry = self.config_entry
                 await entry.runtime_data.async_refresh()
                 return self.async_abort(reason="tariff_set")
-        offered = tariffs_of(self.hass).known.of(self._country, self._supplier)
+        offered = tariffs_of(self.hass).to_choose().of(self._country, self._supplier)
         names = [each.name for each in offered]
         # Two tariffs of a supplier can have the same name; their numbers tell them apart.
         options = [{"value": str(each.id),

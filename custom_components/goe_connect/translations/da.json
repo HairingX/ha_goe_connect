@@ -83,7 +83,8 @@
           "connection": "Servere og grupper",
           "installer": "Forbruger eller installatør",
           "network": "Wi-Fi-netværk",
-          "card": "Et korts nummer"
+          "card": "Et korts nummer",
+          "power": "Husets effekt"
         }
       },
       "settings": {
@@ -224,6 +225,21 @@
         "data": {
           "tariff": "Elaftale"
         }
+      },
+      "power": {
+        "title": "Husets effekt",
+        "description": "Vælg sensorerne for husets effekt, så sender Home Assistant dem til laderen hvert 5. sekund, og den kan lade med overskud af solstrøm. Lad nettet stå tomt for ikke at sende noget.",
+        "data": {
+          "grid_power": "Elnettet",
+          "grid_reversed": "Elnettets sensor er over 0, når der leveres strøm til nettet",
+          "solar_power": "Solceller",
+          "battery_power": "Husbatteri",
+          "battery_reversed": "Batteriets sensor er over 0, mens det lader"
+        },
+        "data_description": {
+          "grid_power": "Over 0, når der tages strøm fra nettet.",
+          "battery_power": "Over 0, når batteriet leverer strøm."
+        }
       }
     },
     "error": {
@@ -306,6 +322,12 @@
       },
       "ground_check_off": {
         "name": "Jordkontrol slået fra"
+      },
+      "http": {
+        "name": "HTTP"
+      },
+      "unbalanced_load_limited": {
+        "name": "Skæv belastning begrænset"
       }
     },
     "sensor": {
@@ -448,6 +470,9 @@
       },
       "planned_slots": {
         "name": "Planlagte perioder"
+      },
+      "clock_synchronised": {
+        "name": "Ur sidst synkroniseret"
       },
       "planned_deadline": {
         "name": "Planens frist"
@@ -807,6 +832,27 @@
       },
       "tariff": {
         "name": "Elaftale"
+      },
+      "clock_ahead": {
+        "name": "Urets afvigelse"
+      },
+      "host_name": {
+        "name": "Værtsnavn"
+      },
+      "local_time": {
+        "name": "Lokal tid"
+      },
+      "country": {
+        "name": "Land"
+      },
+      "unbalanced_load_limit": {
+        "name": "Grænse for skæv belastning"
+      },
+      "unbalanced_load_limit_power": {
+        "name": "Grænse for skæv belastning i effekt"
+      },
+      "relay_feedback": {
+        "name": "Relæets tilbagemelding"
       }
     },
     "update": {
@@ -885,7 +931,7 @@
         "name": "Knappens trin {number}"
       },
       "adapter_limit_1_phase": {
-        "name": "Adapterens grænse på én fase"
+        "name": "Maksimal 1-fase ladestrøm"
       },
       "adapter_limit_3_phase": {
         "name": "Adapterens grænse på tre faser"
@@ -1155,11 +1201,11 @@
         }
       },
       "force": {
-        "name": "Start eller stop manuelt",
+        "name": "Tvungen tilstand",
         "state": {
-          "neutral": "Ingen af delene",
-          "off": "Stoppet",
-          "on": "Startet"
+          "neutral": "Neutral",
+          "off": "Tvunget fra",
+          "on": "Tvunget til"
         }
       },
       "phases": {
@@ -1426,7 +1472,7 @@
         "name": "Afslut forsinkelsen efter tilslutning"
       },
       "set_clock": {
-        "name": "Stil uret"
+        "name": "Stil uret efter Home Assistant"
       },
       "card_learn": {
         "name": "Lær det sidst læste kort som kort {number}"
@@ -1439,6 +1485,9 @@
       },
       "restart": {
         "name": "Genstart laderen"
+      },
+      "sync_clock": {
+        "name": "Synkroniser uret fra internettet"
       }
     }
   },
@@ -1601,6 +1650,24 @@
           "description": "Hvilken regel."
         }
       }
+    }
+  },
+  "issues": {
+    "http_silent": {
+      "title": "{name} svarer ikke over HTTP",
+      "description": "Laderen følges live, men dens webserver har ikke svaret i 10 minutter. Værdierne vises, men laderen kan ikke indstilles fra Home Assistant.\n\nSe efter i go-e's app, at den lokale HTTP API v2 er slået til. Er den det, så genstart laderen."
+    },
+    "clock_wrong": {
+      "title": "Uret i {name} går forkert",
+      "description": "Det går {seconds} sekunder forkert. Laderen vælger de billige timer efter sit eget ur.\n\nTryk på *Synkroniser uret fra internettet*, eller *Stil uret efter Home Assistant*, hvis laderen ikke har internet."
+    },
+    "not_followed": {
+      "title": "{name} kan ikke følges live",
+      "description": "Der er en live-forbindelse, men den mangler nogle af laderens værdier, så laderen spørges i stedet med faste mellemrum.\n\nGenstart laderen. Hjælper det ikke, så meld fejlen med diagnosefilen, som fortæller, hvad der mangler."
+    },
+    "tariff_gone": {
+      "title": "Elaftalen i {name} er ikke længere på go-e's liste",
+      "description": "go-e har fjernet den fra sin liste, så laderen får måske ikke nye priser.\n\nVælg en anden under *Konfigurer* > *Elaftale*."
     }
   }
 }

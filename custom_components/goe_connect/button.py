@@ -41,6 +41,14 @@ BUTTON_DESCRIPTIONS = tuple(
 )
 
 
+INTERNET_TIME = "tse"
+"""The charger's value that is whether it sets its clock from a time server."""
+
+SYNC_CLOCK = ButtonEntityDescription(
+    key="sync_clock", translation_key="sync_clock", entity_category=EntityCategory.CONFIG)
+"""Lets the charger set its clock from its time server now, as go-e's app does."""
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: GoeConfigEntry,
@@ -49,6 +57,19 @@ async def async_setup_entry(
     """Add the buttons this charger has."""
     add_those_found(entry, async_add_entities, BUTTON_DESCRIPTIONS,
                     lambda each, reading: each.action.exists(reading.values), GoeButton)
+    add_those_found(entry, async_add_entities, (SYNC_CLOCK,),
+                    lambda _, reading: INTERNET_TIME in reading.values, GoeSyncClockButton)
+
+
+class GoeSyncClockButton(GoeEntity, ButtonEntity):
+    """Sets the charger's clock from the internet."""
+
+    def show(self, reading: Reading) -> None:
+        """A button shows nothing of a reading."""
+
+    async def async_press(self) -> None:
+        """Let the charger set its clock."""
+        await self.coordinator.async_sync_clock()
 
 
 class GoeButton(GoeEntity, ButtonEntity):
