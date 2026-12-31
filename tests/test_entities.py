@@ -50,6 +50,7 @@ async def test_everything_a_waiting_charger_shows(
         "signal_strength": "-47",
         "restarts": "21",
         "connection": "polling",
+        "clock_last_synchronised": STATE_UNKNOWN,
         "power_l1": "0.0", "power_l2": "0.0", "power_l3": "0.0",
         "voltage_l1": "228.4700012", "voltage_l2": "228.7799988", "voltage_l3": "228.7799988",
         "current_l1": "0.0", "current_l2": "0.0", "current_l3": "0.0",

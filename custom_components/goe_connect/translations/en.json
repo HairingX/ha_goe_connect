@@ -449,6 +449,9 @@
       "planned_slots": {
         "name": "Planned slots"
       },
+      "clock_synchronised": {
+        "name": "Clock last synchronised"
+      },
       "planned_deadline": {
         "name": "Planned deadline"
       },

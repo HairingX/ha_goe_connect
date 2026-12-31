@@ -22,6 +22,7 @@ from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
 from .select import CAR, SELECT_DESCRIPTIONS
 from .sensor import (
+    CLOCK_SYNCHRONISED,
     CONNECTION,
     PLANNED_SLOTS,
     PRICE_LIST,
@@ -42,7 +43,7 @@ DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
     Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
     Platform.SENSOR: (*SENSORS, *TARIFF_SENSORS, CONNECTION, PLANNED_SLOTS, PRICE_LIST,
-                      PRICE_LIST_UPDATED),
+                      PRICE_LIST_UPDATED, CLOCK_SYNCHRONISED),
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,
     Platform.TIME: TIME_DESCRIPTIONS,

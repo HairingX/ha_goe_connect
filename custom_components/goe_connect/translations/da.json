@@ -449,6 +449,9 @@
       "planned_slots": {
         "name": "Planlagte perioder"
       },
+      "clock_synchronised": {
+        "name": "Ur sidst synkroniseret"
+      },
       "planned_deadline": {
         "name": "Planens frist"
       },

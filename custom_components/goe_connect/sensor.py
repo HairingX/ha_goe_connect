@@ -421,6 +421,20 @@ PRICE_LIST_UPDATED = SensorEntityDescription(
 )
 """When the charger last sent other prices than it had, apart from those that were over."""
 
+TIME_SYNC = "tsss"
+"""The charger's value that tells of its setting the clock from a time server."""
+SYNCHRONISED = 1
+"""What it is for about a second each time the clock has been set, once an hour on a
+go-eCharger_V5 with firmware 59.4; else it is 0 (seen 2026-12-31)."""
+
+CLOCK_SYNCHRONISED = SensorEntityDescription(
+    key="clock_synchronised",
+    translation_key="clock_synchronised",
+    device_class=SensorDeviceClass.TIMESTAMP,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+"""When the charger was last seen to have set its clock from a time server."""
+
 SENSORS = (
     *STATUS_AND_PLAN,
     PRICE_LIST_UNTIL,
@@ -446,7 +460,33 @@ async def async_setup_entry(
                     lambda _, reading: reading.prices is not None, GoePriceListSensor)
     add_those_found(entry, async_add_entities, (PRICE_LIST_UPDATED,),
                     lambda _, reading: reading.prices is not None, GoePriceListUpdatedSensor)
+    add_those_found(entry, async_add_entities, (CLOCK_SYNCHRONISED,),
+                    lambda _, reading: TIME_SYNC in reading.values, GoeClockSynchronisedSensor)
     async_add_entities([GoeConnectionSensor(entry.runtime_data)])
+
+
+class GoeClockSynchronisedSensor(GoeEntity, RestoreSensor):
+    """When the charger last set its clock from a time server. The charger only says so for about
+    a second, so it is seen while the charger is followed live, and seldom while it is asked.
+    Kept over a restart of Home Assistant."""
+
+    def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
+        """The sensor of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self._before = coordinator.data.values.get(TIME_SYNC)
+
+    async def async_added_to_hass(self) -> None:
+        """Take over the moment that was shown before Home Assistant restarted."""
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if last is not None and isinstance(last.native_value, datetime):
+            self._attr_native_value = last.native_value
+
+    def show(self, reading: Reading) -> None:
+        """Note the moment the charger says that its clock has been set."""
+        before, self._before = self._before, reading.values.get(TIME_SYNC)
+        if self._before == SYNCHRONISED != before:
+            self._attr_native_value = dt_util.utcnow()
 
 
 class GoePlannedSlotsSensor(GoeEntity, SensorEntity):

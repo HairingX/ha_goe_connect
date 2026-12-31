@@ -97,6 +97,9 @@
       "planned_slots": {
         "default": "mdi:timeline-clock-outline"
       },
+      "clock_synchronised": {
+        "default": "mdi:clock-check"
+      },
       "planned_deadline": {
         "default": "mdi:clock-check-outline"
       },
