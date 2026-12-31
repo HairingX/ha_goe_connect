@@ -73,6 +73,11 @@ Settings > Devices & services > go-e Connect > **Configure > Electricity tariff*
 Choose where the charger takes its flexible prices from in three steps, as in go-e's app: the
 country, the supplier, and the tariff. The charger is set to it when you have chosen the tariff.
 
+## The name
+
+The device is called what the charger is called in go-e's app, and follows when you change it there. A
+name you give the device in Home Assistant is the one that is shown. The entity ids stay as they are.
+
 ## Entities
 
 ### Controls
@@ -85,7 +90,7 @@ country, the supplier, and the tariff. The charger is set to it when you have ch
 | Flexible prices, Price limit | Whether the price counts, and the highest price to charge at. The limit is on the charger's own price without tariffs and tax, in the unit of your electricity tariff as go-e's app shows it: øre/kWh (written öre/kWh for Swedish tariffs), ct/kWh or p/kWh. For a tariff that is not in go-e's list, the unit is the hundredth part of Home Assistant's own currency |
 | Go on below the price limit | Charge more than *Energy to charge* when power is cheap |
 | Charging current | 6 A up to the highest the charger is made for and set to allow |
-| Start or stop by hand | Overrules the mode, but not the access: when a card is required, press *Activate charging* first. The charger goes back to *Neither* when the car is unplugged, and when the mode is set to Basic |
+| Force state | *Neutral*, *Force off* or *Force on*. Overrules the mode, but not the access: when a card is required, press *Activate charging* first. The charger goes back to *Neutral* when the car is unplugged, and when the mode is set to Basic |
 | Firmware | Installs the newest finished firmware. A beta is not proposed; ask for it with the action `update.install` and its version |
 
 ### Set once
@@ -98,6 +103,7 @@ Enabled from the start as well, and shown with the configuration, as they are no
 | Energy limit | Stop after this much, in every mode. 0 is no limit |
 | Phases | One, three, or as the charger finds best |
 | Cable lock | When the cable is locked to the charger |
+| Sync clock from the internet | Lets the charger set its clock from its time server now. It needs the internet. For a charger without it there is *Set the clock to Home Assistant's*, which is disabled |
 
 ### Sensors
 
@@ -113,8 +119,10 @@ Enabled from the start as well, and shown with the configuration, as they are no
 | Power, Total energy, Energy since connected | What it measures |
 | Temperature 1, 2, … | The charger's own temperature sensors |
 | Price country, Electricity supplier, Electricity tariff | Where the charger takes its flexible prices from, as go-e's app shows it. Diagnostic sensors. Unknown for a tariff that is not in go-e's list; *Price area number* then has its number |
-| Price list until, Price list, Price list updated | The charger's own prices, which it plans by. *Price list until* is when the last price it has ends: it moves a day ahead when the charger gets the next day's prices. *Price list* is how many prices it has, with each price's start and price in the attribute `prices`, kept in the history so that you can see afterwards what the charger planned by; each price lasts until the next one starts. *Price list updated* is when it last sent other prices than it had. Diagnostic sensors. The charger only sends its prices over the live connection, so they need the password, and are unknown while the charger is asked |
-| Clock last synchronised | When the charger last set its clock from a time server, which it does once an hour with *Time from the internet* on. The charger plans the cheap hours by that clock. It says that it has set it for about a second only, and is 'not set' the rest of the hour, so this is seen while the charger is followed live and seldom while it is asked. Kept over a restart. A diagnostic sensor |
+| Price list until, Price list, Price list updated | The charger's own prices, which it plans by. *Price list until* is when the last price it has ends: it moves a day ahead when the charger gets the next day's prices. *Price list* is how many prices it has, with each price's start and price in the attribute `prices`, kept in the history so that you can see afterwards what the charger planned by; each price lasts until the next one starts. *Price list updated* is when it last sent other prices than it had; unknown when they came while the charger was not followed or Home Assistant was stopped. Diagnostic sensors. The charger only sends its prices over the live connection, so they need the password, and are unknown while the charger is asked |
+| Clock last synchronised | When the charger was last seen to set its clock from a time server, which it does once an hour with *Time from the internet* on. It says so for part of a second only, so one can be missed, and it is seldom seen while the charger is asked and not followed. Kept over a restart. A diagnostic sensor |
+| Clock deviation | How many seconds the charger's clock is ahead of Home Assistant's, below 0 when it is behind. It is asked for once a minute. The charger plans the cheap hours by its own clock. A diagnostic sensor |
+| HTTP | Whether the charger's web server answers, seen once a minute. Everything you set goes through it, also while the charger is followed live. It stays available when nothing else can be read. A diagnostic sensor |
 | Connection | How the charger is followed now: *Live*, as it sends its values, or *Polling*, by asking it. A diagnostic sensor. |
 
 ### Disabled until you enable them
@@ -130,14 +138,14 @@ does not give, is not there at all.
 | Cards | Activate or end the activation; for each of ten cards its name, and to activate with it, learn it, delete it and reset its energy |
 | Load balancing | On and off, type, limits, priority, fallback current and how the phases are wired |
 | MQTT, Modbus, OCPP, cloud | On and off, how they behave, and whether they are connected |
-| The charger itself | Name, light and its colours, button, access, time zone, clock, restart |
+| The charger itself | Name, host name, local time, country with its limit for an uneven load of the phases, light and its colours, button, access, time zone, clock, restart |
 | Limits and pauses | The highest and lowest current, shortest charging time and pause, delays, phase switching |
 | Measurements | Voltage, current, power and power factor per phase, frequency, prices, signal strength |
 | Connection | The local API that Home Assistant uses, the cloud, Wi-Fi and the hotspot, as far as the charger has them |
 | For the electrician | How the ground check and the limits of the grid are set. See [Consumer or installer](#consumer-or-installer) |
 
 *Highest current that can be set* protects your installation. Never set it higher than what your
-electrician allows. The limits with an adapter stop at 16 A, which is what its plug is made for.
+electrician allows. *Maximum 1-phase charging current* is what a single-phase adapter gets at most, as in go-e's app. The limits with an adapter stop at 16 A, which is what its plug is made for.
 
 A changed Modbus port counts when Modbus is switched off and on again.
 
@@ -186,8 +194,13 @@ one away again.
 
 The charger can charge with surplus solar power without go-e's own controller when it is told the
 house's power. Enable *Solar surplus* and *Pausing allowed* and switch both on, set *Charging mode* to
-Eco or Daily Trip, and call the action `goe_connect.send_power` about every 5 seconds. Send a `grid` of
-0 when you stop, as the charger may go on with the last numbers.
+Eco or Daily Trip. Then choose the sensors of your house's power under **Configure > The house's power**,
+and Home Assistant sends them every 5 seconds. A sensor that is above 0 where the charger wants
+below 0 can be turned round there. When the grid's sensor says nothing, the charger is told 0 once,
+as it may go on with the last numbers.
+
+To send something else, leave the form empty and call the action `goe_connect.send_power` about every
+5 seconds yourself. Send a `grid` of 0 when you stop.
 
 | Field | What |
 |---|---|
@@ -309,8 +322,8 @@ does not answer, all entities are unavailable until it does: an old value is nev
 present one. What seldom changes, such as the settings, is read every half minute.
 
 With the charger's password, Home Assistant holds a live connection to it, the one go-e's app uses.
-The charger then sends each change by itself, the entities follow at once, and it is not asked at
-all. When that connection is lost, the charger is asked every 10 seconds as above, and the live
+The charger then sends each change by itself, the entities follow at once, and it is asked only once
+a minute, for its time, to see that it answers. When that connection is lost, the charger is asked every 10 seconds as above, and the live
 connection is made again as soon as the charger takes it. The sensor *Connection* tells which of
 the two is in use. A wrong password never stops the entities: the charger is read, and you are
 asked for the password.
@@ -332,7 +345,8 @@ tariff and the unit of the prices come from the list of tariffs go-e publishes f
 of that list comes with the integration, so it works without the internet. About once a week
 Home Assistant reads go-e's present list from `data.v3.go-e.io`, with nothing about you or your
 charger sent along, and keeps it, so it is there after a restart. What is read is only put on top
-of what is known: a tariff go-e takes off its list stays, and an answer that is not the list is
+of what is known: a tariff go-e takes off its list stays known for a charger that is set to it, and is no
+longer offered to choose, and an answer that is not the list is
 not used. The diagnostics tell when the list was last read.
 
 While a firmware is installed the charger is neither read nor followed, and all entities but the
@@ -347,7 +361,9 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
   a request. Let an automation start and stop the charging by your own prices instead.
 - go-e's controller, chargers that only go-e's cloud can reach, and chargers before V3 are not supported.
 - go-e does not document the live connection. It is built on what other projects have found, and
-  has not been tried on a real charger yet.
+  is in use on one real charger, a go-eCharger_V5 with firmware 59.4.
+- *Country* and its limit can be seen and not set: the form the charger wants a country in is not known.
+  They are only there while the charger is followed live.
 - Several live connections at once are reported to trouble a charger: go-e's app holds one while it
   is open, and another integration for the same charger may hold one too. If the charger or the app
   misbehaves, take the password away under **Reconfigure**.
@@ -360,6 +376,16 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
   hour, the status is *Waiting for cheaper power* until the charger offers power again.
 - When the car stops within a minute after it was offered power, *Done* comes when that minute is
   over.
+
+## Repairs
+
+Home Assistant tells you under Settings > System > Repairs when one of these has lasted 10 minutes, and
+takes it away when it is over:
+
+- the charger is followed live and does not answer over HTTP, so it cannot be set
+- its clock is more than a minute wrong
+- its live connection lacks values and is not used
+- the electricity tariff it is set to is no longer in go-e's list
 
 ## Troubleshooting
 

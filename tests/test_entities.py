@@ -21,6 +21,14 @@ from custom_components.goe_connect.const import DOMAIN
 from .conftest import SERIAL, Later, state
 
 
+def shown_clock(hass: HomeAssistant) -> str:
+    """How far the simulated charger's clock is off: it stands still, so it is only a number."""
+    shown = state(hass, "sensor.charger_clock_deviation").state
+    assert float(shown) < 0
+    return shown
+
+
+
 @pytest.mark.usefixtures("every_entity_enabled")
 async def test_everything_a_waiting_charger_shows(
     hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry
@@ -51,6 +59,7 @@ async def test_everything_a_waiting_charger_shows(
         "restarts": "21",
         "connection": "polling",
         "clock_last_synchronised": STATE_UNKNOWN,
+        "clock_deviation": shown_clock(hass),
         "power_l1": "0.0", "power_l2": "0.0", "power_l3": "0.0",
         "voltage_l1": "228.4700012", "voltage_l2": "228.7799988", "voltage_l3": "228.7799988",
         "current_l1": "0.0", "current_l2": "0.0", "current_l3": "0.0",
@@ -217,7 +226,7 @@ async def test_each_charger_has_its_own_moments(
     charger: SimulatedCharger,
 ) -> None:
     async with SimulatedCharger() as other:
-        other.values |= {"sse": "123457", "lbp": cast(int, charger.values["lbp"]) + 3000}
+        other.values |= {"sse": "123457", "fna": "Other", "lbp": cast(int, charger.values["lbp"]) + 3000}
         entry = MockConfigEntry(domain=DOMAIN, title="Other", unique_id="123457",
                                 data={CONF_HOST: other.host})
         entry.add_to_hass(hass)

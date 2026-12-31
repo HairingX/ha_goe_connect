@@ -35,6 +35,9 @@ REDACTED = "**REDACTED**"
 COMPARE_AGAIN = 3.0
 """Seconds between the two times the live connection's values are compared with those asked for:
 a value that differs both times was not sent when it changed."""
+SHOWN_LIVE = ("cy", "ule", "ula", "ulu", "tssi")
+"""The country, its limit for an uneven load of the phases, and how often the clock is set."""
+
 PRICE_LIST = "awpl"
 """The charger's own list of prices, which it plans by. It only sends it, and does not answer with
 it over HTTP. Prices of a public tariff, so nothing private."""
@@ -110,6 +113,9 @@ async def _compared(
         "only_live": sorted(names - set(raw)),
         "live_but_not_in_the_full_status": sorted(names - set(live.full_status_keys)),
     }
+    # What only comes live and is not private. Every other name is told without its value.
+    told["values_only_live"] = {
+        name: _plain(followed[name]) for name in SHOWN_LIVE if name in followed}
     if PRICE_LIST in followed:
         # As the charger sent it: when it ends tells whether it has the next day's prices yet.
         told["price_list"] = _plain(followed[PRICE_LIST])

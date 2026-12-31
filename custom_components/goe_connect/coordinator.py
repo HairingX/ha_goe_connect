@@ -28,10 +28,11 @@ from goe_connect import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -43,11 +44,18 @@ from .const import (
     LIVE_RETRY_LONGEST,
 )
 from .history import Events, async_note_firmware
+from .issues import Issues
 
 _LOGGER = logging.getLogger(__name__)
 
 NOTE_TRIES = 5
 """How many times every value is asked for after a start or a new firmware: it loads the charger."""
+
+NAME = "fna"
+"""The charger's value that is its name in go-e's app."""
+
+CHECK_EVERY = timedelta(minutes=1)
+"""How often it is seen whether the charger answers over HTTP, and what time it has."""
 
 type GoeConfigEntry = ConfigEntry[GoeCoordinator]
 
@@ -139,6 +147,16 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         """The unexpected errors of a live reading that were logged."""
         self.installing = False
         """Whether a firmware is being installed: the charger is then neither read nor followed."""
+        self.http_answers: bool | None = None
+        """Whether the charger answered over HTTP at the last check; None before the first."""
+        self.clock_ahead: float | None = None
+        """How many seconds its clock was ahead then; None when it did not tell."""
+        self.clock_synchronised_at: datetime | None = None
+        """When it was last seen to set its clock after it was asked to."""
+        self.issues = Issues(self)
+        self._check_listeners: list[CALLBACK_TYPE] = []
+        self._named: str | None = None
+        """The charger's name in go-e's app, as its device has it."""
         self.serial = entry.unique_id or ""
         self.events = Events()
         self._firmware: str | None = None
@@ -146,6 +164,54 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
         """The firmware whose values have been noted."""
         self._tries = NOTE_TRIES
         self._noting = False
+
+    @property
+    def name_shown(self) -> str:
+        """What the charger's device is called: its name in go-e's app, where it has one."""
+        return self._named or self.config_entry.title
+
+    @callback
+    def async_keep_checking(self) -> None:
+        """Ask the charger once a minute, from now on, whether it answers and what time it has."""
+        self.config_entry.async_on_unload(
+            async_track_time_interval(self.hass, self.async_check, CHECK_EVERY))
+        self.config_entry.async_create_background_task(
+            self.hass, self.async_check(), f"{self.name} check")
+
+    async def async_check(self, _: datetime | None = None) -> None:
+        """See whether the charger answers over HTTP and how far its clock is off, also while it is
+        followed live and nothing else is asked for."""
+        if self.installing:
+            return
+        try:
+            self.clock_ahead, answers = await self.charger.clock_ahead(), True
+        except GoeError as err:
+            self.clock_ahead, answers = None, False
+            if self.http_answers is not False:
+                self.events.add("http", err)
+        else:
+            if self.http_answers is False:
+                self.events.add("http")
+        self.http_answers = answers
+        self.issues.async_check()
+        # Only for what a check tells: the others would count the age of an older reading from now.
+        for listener in list(self._check_listeners):
+            listener()
+
+    @callback
+    def async_add_check_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        """Call `listener` after each check. Returns what stops that."""
+        self._check_listeners.append(listener)
+        return lambda: self._check_listeners.remove(listener)
+
+    async def async_sync_clock(self) -> None:
+        """Let the charger set its clock from its time server, and show when it did."""
+        async def sync() -> None:
+            if await self.charger.sync_clock():
+                self.clock_synchronised_at = dt_util.utcnow()
+
+        await self._told("sync_clock", sync())
+        await self.async_check()
 
     @callback
     def async_follow(self) -> None:
@@ -336,6 +402,10 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             # The address now belongs to another charger, whose meter must not be taken for this one's.
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="other_charger",
                                translation_placeholders=placeholders)
+        name = reading.values.get(NAME)
+        if isinstance(name, str) and name.strip() and name != self._named:
+            self._named = name
+            self._show_name(name)
         if reading.state.firmware != self._firmware:
             self._firmware = reading.state.firmware
             self._show_firmware()
@@ -415,6 +485,13 @@ class GoeCoordinator(DataUpdateCoordinator[Reading]):
             # Also after an error, as the charger may have changed all the same. Not a requested
             # refresh, which waits up to 10 seconds after the last one.
             await self.async_refresh()
+
+    def _show_name(self, name: str) -> None:
+        """Call the charger's device what it is called in go-e's app. A name its owner has given
+        it in Home Assistant is still the one that is shown."""
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(registry, self.config_entry.entry_id):
+            registry.async_update_device(device.id, name=name)
 
     def _show_firmware(self) -> None:
         """Show the charger's firmware on its device, once it has one."""

@@ -83,6 +83,16 @@ BINARY_SENSORS = (
 )
 
 
+HTTP = BinarySensorEntityDescription(
+    key="http",
+    translation_key="http",
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+"""Whether the charger's web server answers, which it is set through and read by when it is not
+followed live."""
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: GoeConfigEntry,
@@ -91,6 +101,25 @@ async def async_setup_entry(
     """Add the binary sensors this charger has."""
     add_those_found(entry, async_add_entities, BINARY_SENSORS,
                     lambda sensor, reading: sensor.exists(reading), GoeBinarySensor)
+    async_add_entities([GoeHttpSensor(entry.runtime_data, HTTP)])
+
+
+class GoeHttpSensor(GoeEntity, BinarySensorEntity):
+    """Whether the charger answers over HTTP. Shown also when nothing else can be."""
+
+    always_shown = True
+    follows_checks = True
+
+    def __init__(
+        self, coordinator: GoeCoordinator, description: BinarySensorEntityDescription
+    ) -> None:
+        """The sensor of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over whether it answered when it was last asked for that."""
+        self._attr_is_on = self.coordinator.http_answers
 
 
 class GoeBinarySensor(GoeEntity, BinarySensorEntity):

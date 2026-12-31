@@ -111,6 +111,9 @@ class GoeEntity(Entity):
     """Whether the entity stays available while a firmware is installed, when the charger is
     neither read nor followed."""
 
+    always_shown = False
+    """Whether the entity stays available when the charger cannot be read, as it tells of that."""
+
     def __init__(self, coordinator: GoeCoordinator, description: EntityDescription) -> None:
         """The entity `description` tells of, named by its translation key."""
         self.coordinator = coordinator
@@ -121,7 +124,7 @@ class GoeEntity(Entity):
             identifiers={(DOMAIN, coordinator.serial)},
             manufacturer=MANUFACTURER,
             model=state.model,
-            name=coordinator.config_entry.title,
+            name=coordinator.name_shown,
             serial_number=coordinator.serial,
             sw_version=state.firmware,
             configuration_url=f"http://{coordinator.charger.host}",
@@ -135,8 +138,13 @@ class GoeEntity(Entity):
     """Whether the entity shows something of go-e's list of tariffs, and is shown anew when that
     has been read."""
 
+    follows_checks = False
+    """Whether the entity shows what the check of every minute finds."""
+
     async def async_added_to_hass(self) -> None:
         """Follow the coordinator from now on."""
+        if self.follows_checks:
+            self.async_on_remove(self.coordinator.async_add_check_listener(self._updated))
         self.async_on_remove(self.coordinator.async_add_listener(self._updated))
         if self.follows_tariffs:
             self.async_on_remove(tariffs_of(self.hass).async_add_listener(self._updated))
@@ -149,8 +157,8 @@ class GoeEntity(Entity):
     def _updated(self) -> None:
         before = self._shown()
         # An old reading is never shown as the charger's present one.
-        self._attr_available = self.coordinator.last_update_success and (
-            self.shown_while_installing or not self.coordinator.installing)
+        self._attr_available = self.always_shown or (self.coordinator.last_update_success and (
+            self.shown_while_installing or not self.coordinator.installing))
         if self._attr_available:
             self.show(self.coordinator.data)
         # A followed charger sends each change by itself, so most of them are not about this

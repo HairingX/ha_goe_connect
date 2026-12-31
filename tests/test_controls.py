@@ -38,7 +38,7 @@ async def _call(hass: HomeAssistant, action: str, entity_id: str, **data: Any) -
     ("number.set_value", "number.charger_energy_limit", {"value": 0}, ("dwo", None), "0"),
     ("switch.turn_off", "switch.charger_flexible_prices", {}, ("awe", False), "off"),
     ("select.select_option", "select.charger_charging_mode", {"option": "price"}, ("lmo", 4), "price"),
-    ("select.select_option", "select.charger_start_or_stop_by_hand", {"option": "off"}, ("frc", 1),
+    ("select.select_option", "select.charger_force_state", {"option": "off"}, ("frc", 1),
      "off"),
     ("time.set_value", "time.charger_ready_by", {"time": "07:30:00"}, ("att", 27000), "07:30:00"),
 ])
@@ -210,9 +210,9 @@ async def test_only_what_most_owners_use_is_enabled(
         "number.charger_charging_current", "number.charger_energy_to_charge",
         "number.charger_energy_limit", "number.charger_price_limit",
         "switch.charger_flexible_prices", "switch.charger_go_on_below_the_price_limit",
-        "select.charger_charging_mode", "select.charger_start_or_stop_by_hand",
+        "select.charger_charging_mode", "select.charger_force_state",
         "select.charger_phases", "select.charger_cable_lock", "select.charger_car",
-        "time.charger_ready_by",
+        "time.charger_ready_by", "button.charger_sync_clock_from_the_internet",
         "update.charger_firmware"}
 
 
@@ -425,7 +425,7 @@ async def test_what_is_set_once_is_shown_with_the_configuration(
         "number.charger_charging_current", "number.charger_energy_to_charge",
         "number.charger_price_limit",
         "switch.charger_flexible_prices", "switch.charger_go_on_below_the_price_limit",
-        "select.charger_charging_mode", "select.charger_start_or_stop_by_hand",
+        "select.charger_charging_mode", "select.charger_force_state",
         "time.charger_ready_by"}
     registry = er.async_get(hass)
     for entity_id in ("number.charger_energy_limit", "select.charger_phases",

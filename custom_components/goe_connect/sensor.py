@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import IntEnum
+from typing import Any
 
 from goe_connect import (
     DETAILS,
@@ -24,6 +25,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorExtraStoredData,
     SensorStateClass,
 )
 from homeassistant.const import (
@@ -413,6 +415,9 @@ PRICE_LIST = SensorEntityDescription(
 )
 """How many prices the charger has, with the prices themselves as an attribute."""
 
+ENDS = "prices_end"
+"""What the end of the last price is kept as over a restart."""
+
 PRICE_LIST_UPDATED = SensorEntityDescription(
     key="price_list_updated",
     translation_key="price_list_updated",
@@ -434,6 +439,17 @@ CLOCK_SYNCHRONISED = SensorEntityDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
 )
 """When the charger was last seen to have set its clock from a time server."""
+
+CLOCK_AHEAD = SensorEntityDescription(
+    key="clock_ahead",
+    translation_key="clock_ahead",
+    device_class=SensorDeviceClass.DURATION,
+    state_class=SensorStateClass.MEASUREMENT,
+    native_unit_of_measurement=UnitOfTime.SECONDS,
+    suggested_display_precision=1,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+"""How many seconds the charger's clock is ahead of Home Assistant's; below 0 when it is behind."""
 
 SENSORS = (
     *STATUS_AND_PLAN,
@@ -462,12 +478,29 @@ async def async_setup_entry(
                     lambda _, reading: reading.prices is not None, GoePriceListUpdatedSensor)
     add_those_found(entry, async_add_entities, (CLOCK_SYNCHRONISED,),
                     lambda _, reading: TIME_SYNC in reading.values, GoeClockSynchronisedSensor)
-    async_add_entities([GoeConnectionSensor(entry.runtime_data)])
+    async_add_entities([GoeConnectionSensor(entry.runtime_data),
+                        GoeClockAheadSensor(entry.runtime_data, CLOCK_AHEAD)])
+
+
+class GoeClockAheadSensor(GoeEntity, SensorEntity):
+    """How far the charger's clock is off."""
+
+    follows_checks = True
+
+    def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
+        """The sensor of the coordinator's charger."""
+        super().__init__(coordinator, description)
+        self.show(coordinator.data)
+
+    def show(self, reading: Reading) -> None:
+        """Take over how far it was off when the charger was last asked for its time."""
+        ahead = self.coordinator.clock_ahead
+        self._attr_native_value = None if ahead is None else round(ahead, 1)
 
 
 class GoeClockSynchronisedSensor(GoeEntity, RestoreSensor):
-    """When the charger last set its clock from a time server. The charger only says so for about
-    a second, so it is seen while the charger is followed live, and seldom while it is asked.
+    """When the charger was last seen to set its clock from a time server. It only says so for part
+    of a second, so it is seen while the charger is followed live, and seldom while it is asked.
     Kept over a restart of Home Assistant."""
 
     def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
@@ -487,6 +520,10 @@ class GoeClockSynchronisedSensor(GoeEntity, RestoreSensor):
         before, self._before = self._before, reading.values.get(TIME_SYNC)
         if self._before == SYNCHRONISED != before:
             self._attr_native_value = dt_util.utcnow()
+        # One that was asked for is looked for over HTTP, and can be missing in what is sent.
+        asked, shown = self.coordinator.clock_synchronised_at, self._attr_native_value
+        if asked is not None and (not isinstance(shown, datetime) or asked > shown):
+            self._attr_native_value = asked
 
 
 class GoePlannedSlotsSensor(GoeEntity, SensorEntity):
@@ -531,33 +568,64 @@ class GoePriceListSensor(GoeEntity, SensorEntity):
         }
 
 
+@dataclass
+class PricesExtraData(SensorExtraStoredData):
+    """The moment the prices came, with when the last of them ends."""
+
+    prices_end: str | None
+
+    def as_dict(self) -> dict[str, Any]:
+        """What is written to the file."""
+        return {**super().as_dict(), ENDS: self.prices_end}
+
+
 class GoePriceListUpdatedSensor(GoeEntity, RestoreSensor):
     """When the charger last sent other prices than it had. Kept over a restart of Home Assistant,
-    as the charger does not say it itself."""
+    as the charger does not say it itself.
+
+    Prices that came while the charger was not followed came at a moment nobody saw: it is then
+    unknown, and not the moment they were first seen."""
 
     def __init__(self, coordinator: GoeCoordinator, description: SensorEntityDescription) -> None:
         """The sensor of the coordinator's charger."""
         super().__init__(coordinator, description)
-        self._before: tuple[Price, ...] | None = coordinator.data.prices
+        # It is added when the charger first has a list, which can be empty.
+        self._before: tuple[Price, ...] = coordinator.data.prices or ()
+        self._connection = self._connections()
+        """The live connection the prices before came over."""
+
+    def _connections(self) -> int:
+        live = self.coordinator.live
+        return 0 if live is None else live.connections
+
+    @property
+    def extra_restore_state_data(self) -> PricesExtraData:
+        """What is kept over a restart: the moment, and when the prices it is of end."""
+        return PricesExtraData(
+            self.native_value, self.native_unit_of_measurement,
+            self._before[-1].end.isoformat() if self._before else None)
 
     async def async_added_to_hass(self) -> None:
         """Take over the moment that was shown before Home Assistant restarted."""
         await super().async_added_to_hass()
-        last = await self.async_get_last_sensor_data()
+        last, extra = await self.async_get_last_sensor_data(), await self.async_get_last_extra_data()
         if last is not None and isinstance(last.native_value, datetime):
             self._attr_native_value = last.native_value
+        ended = None if extra is None else extra.as_dict().get(ENDS)
+        if ended is not None and self._before and ended != self._before[-1].end.isoformat():
+            # Other prices came while Home Assistant was not running.
+            self._attr_native_value = None
 
     def show(self, reading: Reading) -> None:
         """Note the moment when the prices are others than before. A price that is over and so
-        left out is no change. After the connection was away, the prices are compared with those
-        from before it went."""
+        left out is no change."""
         prices = reading.prices
         if not prices:
             return
         before, self._before = self._before, prices
-        if before is not None and prices != tuple(
-                price for price in before if price.start >= prices[0].start):
-            self._attr_native_value = dt_util.utcnow()
+        connection, self._connection = self._connection, self._connections()
+        if prices != tuple(price for price in before if price.start >= prices[0].start):
+            self._attr_native_value = dt_util.utcnow() if connection == self._connection else None
 
 
 class GoeTariffSensor(GoeEntity, SensorEntity):

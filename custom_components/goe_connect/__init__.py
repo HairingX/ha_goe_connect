@@ -12,16 +12,19 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.typing import ConfigType
 
-from .binary_sensor import BINARY_SENSORS
-from .button import BUTTON_DESCRIPTIONS
+from .binary_sensor import BINARY_SENSORS, HTTP
+from .button import BUTTON_DESCRIPTIONS, SYNC_CLOCK
 from .const import DOMAIN
 from .coordinator import GoeConfigEntry, GoeCoordinator
 from .entity import offered
 from .history import async_remove_history
+from .issues import async_remove_issues
 from .mapping import async_remove_mapping
 from .number import NUMBER_DESCRIPTIONS
+from .power import async_send_power
 from .select import CAR, SELECT_DESCRIPTIONS
 from .sensor import (
+    CLOCK_AHEAD,
     CLOCK_SYNCHRONISED,
     CONNECTION,
     PLANNED_SLOTS,
@@ -38,12 +41,12 @@ from .time import TIME_DESCRIPTIONS
 from .update import FIRMWARE
 
 DESCRIBED: dict[Platform, Sequence[EntityDescription]] = {
-    Platform.BINARY_SENSOR: BINARY_SENSORS,
-    Platform.BUTTON: BUTTON_DESCRIPTIONS,
+    Platform.BINARY_SENSOR: (*BINARY_SENSORS, HTTP),
+    Platform.BUTTON: (*BUTTON_DESCRIPTIONS, SYNC_CLOCK),
     Platform.NUMBER: NUMBER_DESCRIPTIONS,
     Platform.SELECT: (*SELECT_DESCRIPTIONS, CAR),
     Platform.SENSOR: (*SENSORS, *TARIFF_SENSORS, CONNECTION, PLANNED_SLOTS, PRICE_LIST,
-                      PRICE_LIST_UPDATED, CLOCK_SYNCHRONISED),
+                      PRICE_LIST_UPDATED, CLOCK_SYNCHRONISED, CLOCK_AHEAD),
     Platform.SWITCH: SWITCH_DESCRIPTIONS,
     Platform.TEXT: TEXT_DESCRIPTIONS,
     Platform.TIME: TIME_DESCRIPTIONS,
@@ -74,6 +77,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
     _remove_unknown_entities(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator.async_keep_checking()
+    async_send_power(hass, entry)
     return True
 
 
@@ -96,6 +101,7 @@ def _remove_unknown_entities(hass: HomeAssistant, entry: GoeConfigEntry) -> None
 
 async def async_unload_entry(hass: HomeAssistant, entry: GoeConfigEntry) -> bool:
     """Take the entities away; the readings and the live connection stop with the entry."""
+    async_remove_issues(hass, entry.entry_id)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

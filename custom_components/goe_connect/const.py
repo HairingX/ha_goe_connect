@@ -22,6 +22,15 @@ FIRMWARES_KEPT: Final = 10
 CONF_INSTALLER: Final = "installer"
 """Whether what is for the electrician only can be set."""
 
+CONF_GRID_POWER: Final = "grid_power"
+"""The sensor of the power taken from the grid, for charging with surplus solar power."""
+CONF_GRID_REVERSED: Final = "grid_reversed"
+"""Whether that sensor is above 0 when power is fed in, where the charger wants it below."""
+CONF_SOLAR_POWER: Final = "solar_power"
+CONF_BATTERY_POWER: Final = "battery_power"
+CONF_BATTERY_REVERSED: Final = "battery_reversed"
+"""Whether the battery's sensor is above 0 while it charges, where the charger wants it below."""
+
 LIVE: Final = "live"
 """The charger is followed: it sends each change by itself."""
 POLLING: Final = "polling"
