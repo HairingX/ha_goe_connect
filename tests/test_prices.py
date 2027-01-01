@@ -53,6 +53,7 @@ async def test_a_charger_that_is_asked_has_no_price_list(
     assert all(hass.states.get(entity_id) is None for entity_id in (UNTIL, LIST, UPDATED))
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_the_prices_the_charger_sends_are_shown(
     hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
     freezer: FrozenDateTimeFactory,
@@ -86,6 +87,7 @@ async def test_the_prices_the_charger_sends_are_shown(
     assert datetime.fromisoformat(state(hass, UPDATED).state) > now
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_the_prices_are_unknown_while_the_charger_is_asked_and_when_it_has_none(
     hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger, later: Later,
     freezer: FrozenDateTimeFactory,
@@ -109,6 +111,7 @@ async def test_the_prices_are_unknown_while_the_charger_is_asked_and_when_it_has
     assert state(hass, UPDATED).state == updated
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_when_the_prices_came_is_kept_over_a_restart(
     hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
@@ -135,6 +138,7 @@ async def _status(hass: HomeAssistant, entry: MockConfigEntry, charger: Simulate
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_when_the_charger_set_its_clock_is_noted_the_second_it_says_so(
     hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
     freezer: FrozenDateTimeFactory,
@@ -153,6 +157,7 @@ async def test_when_the_charger_set_its_clock_is_noted_the_second_it_says_so(
     assert datetime.fromisoformat(state(hass, CLOCK).state) > now
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_when_the_charger_set_its_clock_is_kept_over_a_restart(
     hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
