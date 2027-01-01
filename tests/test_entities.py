@@ -102,6 +102,7 @@ async def test_a_car_that_is_done_has_no_plan(
     assert state(hass, "sensor.charger_planned_start").state == STATE_UNKNOWN
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_temperatures_the_charger_gives_later_get_their_sensors(
     hass: HomeAssistant, config_entry: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
@@ -161,6 +162,7 @@ async def test_a_fault(
     assert state(hass, "binary_sensor.charger_car").state == STATE_UNKNOWN
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_a_charger_that_does_not_tell_its_car(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
@@ -181,14 +183,19 @@ async def test_the_statistics_of_the_meter_never_see_a_value_the_charger_left_ou
     assert state(hass, "sensor.charger_total_energy").state == STATE_UNKNOWN
 
 
-async def test_what_is_seldom_needed_is_disabled(
+async def test_only_the_sensors_most_owners_read_are_enabled(
     hass: HomeAssistant, loaded: MockConfigEntry
 ) -> None:
-    disabled = {found.entity_id for found in er.async_entries_for_config_entry(
-        er.async_get(hass), loaded.entry_id) if found.disabled}
-    assert "sensor.charger_voltage_l1" in disabled
-    assert "binary_sensor.charger_offers_power" in disabled
-    assert "sensor.charger_planned_start" not in disabled
+    """The price list is not among them here: a charger that is asked does not give it."""
+    enabled = {found.entity_id.partition(".charger_")[2]
+               for found in er.async_entries_for_config_entry(er.async_get(hass), loaded.entry_id)
+               if not found.disabled and found.domain in ("sensor", "binary_sensor")}
+    assert enabled == {
+        "status", "reason", "error", "problem", "charging", "car",
+        "power", "energy_since_connected", "total_energy",
+        "planned_start", "planned_end", "planned_charging_time", "planned_deadline",
+        "planned_slots", "price_country", "electricity_supplier", "electricity_tariff",
+        "present_price", "connection"}
 
 
 @pytest.mark.usefixtures("every_entity_enabled")

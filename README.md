@@ -103,7 +103,6 @@ Enabled from the start as well, and shown with the configuration, as they are no
 | Energy limit | Stop after this much, in every mode. 0 is no limit |
 | Phases | One, three, or as the charger finds best |
 | Cable lock | When the cable is locked to the charger |
-| Sync clock from the internet | Lets the charger set its clock from its time server now. It needs the internet. For a charger without it there is *Set the clock to Home Assistant's*, which is disabled |
 
 ### Sensors
 
@@ -117,12 +116,9 @@ Enabled from the start as well, and shown with the configuration, as they are no
 | Reason | Why the charger gives power, or does not, in its own words |
 | Car, Charging, Problem | Whether a car is connected, is charging, and whether the charger reports a fault |
 | Power, Total energy, Energy since connected | What it measures |
-| Temperature 1, 2, … | The charger's own temperature sensors |
 | Price country, Electricity supplier, Electricity tariff | Where the charger takes its flexible prices from, as go-e's app shows it. Diagnostic sensors. Unknown for a tariff that is not in go-e's list; *Price area number* then has its number |
-| Price list until, Price list, Price list updated | The charger's own prices, which it plans by. *Price list until* is when the last price it has ends: it moves a day ahead when the charger gets the next day's prices. *Price list* is how many prices it has, with each price's start and price in the attribute `prices`, kept in the history so that you can see afterwards what the charger planned by; each price lasts until the next one starts. *Price list updated* is when it last sent other prices than it had; unknown when they came while the charger was not followed or Home Assistant was stopped. Diagnostic sensors. The charger only sends its prices over the live connection, so they need the password, and are unknown while the charger is asked |
-| Clock last synchronised | When the charger was last seen to set its clock from a time server, which it does once an hour with *Time from the internet* on. It says so for part of a second only, so one can be missed, and it is seldom seen while the charger is asked and not followed. Kept over a restart. A diagnostic sensor |
-| Clock deviation | How many seconds the charger's clock is ahead of Home Assistant's, below 0 when it is behind. It is asked for once a minute. The charger plans the cheap hours by its own clock. A diagnostic sensor |
-| HTTP | Whether the charger's web server answers, seen once a minute. Everything you set goes through it, also while the charger is followed live. It stays available when nothing else can be read. A diagnostic sensor |
+| Present price | The price now, in the same unit as *Price limit* and without tariffs and tax as well |
+| Price list until, Price list | The charger's own prices, which it plans by. *Price list until* is when the last price it has ends: it moves a day ahead when the charger gets the next day's prices. *Price list* is how many prices it has, with each price's start and price in the attribute `prices`, kept in the history so that you can see afterwards what the charger planned by; each price lasts until the next one starts. Diagnostic sensors. The charger only sends its prices over the live connection, so they need the password, and are unknown while the charger is asked |
 | Connection | How the charger is followed now: *Live*, as it sends its values, or *Polling*, by asking it. A diagnostic sensor. |
 
 ### Disabled until you enable them
@@ -140,12 +136,23 @@ does not give, is not there at all.
 | MQTT, Modbus, OCPP, cloud | On and off, how they behave, and whether they are connected |
 | The charger itself | Name, host name, local time, country with its limit for an uneven load of the phases, light and its colours, button, access, time zone, clock, restart |
 | Limits and pauses | The highest and lowest current, shortest charging time and pause, delays, phase switching |
-| Measurements | Voltage, current, power and power factor per phase, frequency, prices, signal strength |
+| Measurements | Voltage, current, power and power factor per phase, frequency, temperatures, signal strength |
 | Connection | The local API that Home Assistant uses, the cloud, Wi-Fi and the hotspot, as far as the charger has them |
 | For the electrician | How the ground check and the limits of the grid are set. See [Consumer or installer](#consumer-or-installer) |
 
 *Highest current that can be set* protects your installation. Never set it higher than what your
 electrician allows. *Maximum 1-phase charging current* is what a single-phase adapter gets at most, as in go-e's app. The limits with an adapter stop at 16 A, which is what its plug is made for.
+
+Some of them need a word:
+
+| Entity | What it is |
+|---|---|
+| Temperature 1, 2, … | The charger's own temperature sensors |
+| Sync clock from the internet | Lets the charger set its clock from its time server now. It needs the internet. For a charger without it there is *Set the clock to Home Assistant's* |
+| Clock last synchronised | When the charger was last seen to set its clock from a time server, which it does once an hour with *Time from the internet* on. It says so for part of a second only, so one can be missed, and it is seldom seen while the charger is asked and not followed. Kept over a restart. |
+| Clock deviation | How many seconds the charger's clock is ahead of Home Assistant's, below 0 when it is behind. It is asked for once a minute. The charger plans the cheap hours by its own clock. |
+| HTTP | Whether the charger's web server answers, seen once a minute. Everything you set goes through it, also while the charger is followed live. It stays available when nothing else can be read. |
+| Price list updated | When the charger last sent other prices than it had; unknown when they came while the charger was not followed or Home Assistant was stopped. Needs the password, as *Price list* does |
 
 A changed Modbus port counts when Modbus is switched off and on again.
 

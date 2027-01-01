@@ -269,6 +269,7 @@ def _temperature(index: int) -> GoeSensorDescription:
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=0,
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
         exists=lambda reading: index < len(reading.state.temperatures),
         value=value,
     )
@@ -297,6 +298,10 @@ MEASUREMENTS = frozenset({
     "voltage_n",
 })
 """The details that go up and down. The other numbers are limits, or count energy or errors."""
+
+EVERYDAY = frozenset({"present_price"})
+"""The details that are enabled when they are first added: the price now belongs with the price
+limit."""
 
 LONGEST_STATE = 255
 
@@ -344,7 +349,7 @@ def _detail(detail: Detail) -> GoeSensorDescription:
         native_unit_of_measurement=detail.unit,
         options=options,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=False,
+        entity_registry_enabled_default=detail.name in EVERYDAY,
         exists=lambda reading: detail.exists(reading.values),
         value=value,
     )
@@ -423,6 +428,7 @@ PRICE_LIST_UPDATED = SensorEntityDescription(
     translation_key="price_list_updated",
     device_class=SensorDeviceClass.TIMESTAMP,
     entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
 )
 """When the charger last sent other prices than it had, apart from those that were over."""
 
@@ -437,6 +443,7 @@ CLOCK_SYNCHRONISED = SensorEntityDescription(
     translation_key="clock_synchronised",
     device_class=SensorDeviceClass.TIMESTAMP,
     entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
 )
 """When the charger was last seen to have set its clock from a time server."""
 
@@ -448,6 +455,7 @@ CLOCK_AHEAD = SensorEntityDescription(
     native_unit_of_measurement=UnitOfTime.SECONDS,
     suggested_display_precision=1,
     entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
 )
 """How many seconds the charger's clock is ahead of Home Assistant's; below 0 when it is behind."""
 

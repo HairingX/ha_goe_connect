@@ -212,8 +212,7 @@ async def test_only_what_most_owners_use_is_enabled(
         "switch.charger_flexible_prices", "switch.charger_go_on_below_the_price_limit",
         "select.charger_charging_mode", "select.charger_force_state",
         "select.charger_phases", "select.charger_cable_lock", "select.charger_car",
-        "time.charger_ready_by", "button.charger_sync_clock_from_the_internet",
-        "update.charger_firmware"}
+        "time.charger_ready_by", "update.charger_firmware"}
 
 
 async def test_a_beta_is_not_proposed_and_can_be_asked_for(

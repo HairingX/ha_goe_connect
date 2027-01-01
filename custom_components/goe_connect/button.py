@@ -45,7 +45,8 @@ INTERNET_TIME = "tse"
 """The charger's value that is whether it sets its clock from a time server."""
 
 SYNC_CLOCK = ButtonEntityDescription(
-    key="sync_clock", translation_key="sync_clock", entity_category=EntityCategory.CONFIG)
+    key="sync_clock", translation_key="sync_clock", entity_category=EntityCategory.CONFIG,
+    entity_registry_enabled_default=False)
 """Lets the charger set its clock from its time server now, as go-e's app does."""
 
 

@@ -65,6 +65,7 @@ def _issues(hass: HomeAssistant) -> set[str]:
 # ------------------------------------------------------------------------------ HTTP and the clock
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_a_charger_that_does_not_answer_is_shown_as_that(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger, later: Later
 ) -> None:
@@ -84,6 +85,7 @@ async def test_a_charger_that_does_not_answer_is_shown_as_that(
     assert [each["what"] for each in _coordinator(loaded).events.all()].count("http") == 2
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_how_far_the_clock_is_off(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
@@ -104,6 +106,7 @@ async def test_nothing_is_checked_while_a_firmware_is_installed(
     assert len(charger.asked) == asked
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_the_clock_is_set_from_the_internet_and_the_moment_is_shown(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
@@ -115,6 +118,7 @@ async def test_the_clock_is_set_from_the_internet_and_the_moment_is_shown(
     assert datetime.fromisoformat(state(hass, SYNCED).state) == now
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_a_clock_that_was_not_seen_to_be_set_shows_no_moment(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
@@ -123,6 +127,7 @@ async def test_a_clock_that_was_not_seen_to_be_set_shows_no_moment(
     assert state(hass, SYNCED).state == STATE_UNKNOWN
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 async def test_a_charger_that_refuses_to_set_its_clock_is_told(
     hass: HomeAssistant, loaded: MockConfigEntry, charger: SimulatedCharger
 ) -> None:
@@ -324,7 +329,7 @@ def time_set_first(freezer: FrozenDateTimeFactory) -> None:
     """The time is set before the charger is followed: setting it moves the loop's clock."""
 
 
-@pytest.mark.usefixtures("time_set_first")
+@pytest.mark.usefixtures("every_entity_enabled", "time_set_first")
 async def test_prices_that_came_while_the_connection_was_away_came_at_no_known_moment(
     hass: HomeAssistant, followed: MockConfigEntry, charger: SimulatedCharger,
     freezer: FrozenDateTimeFactory,
@@ -341,6 +346,7 @@ async def test_prices_that_came_while_the_connection_was_away_came_at_no_known_m
     assert state(hass, UPDATED).state == STATE_UNKNOWN
 
 
+@pytest.mark.usefixtures("every_entity_enabled")
 @pytest.mark.parametrize(("count", "kept"), [(3, True), (5, False)])
 async def test_prices_that_came_while_home_assistant_was_stopped(
     hass: HomeAssistant, followed_entry: MockConfigEntry, charger: SimulatedCharger,

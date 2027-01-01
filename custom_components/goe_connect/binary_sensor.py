@@ -88,6 +88,7 @@ HTTP = BinarySensorEntityDescription(
     translation_key="http",
     device_class=BinarySensorDeviceClass.CONNECTIVITY,
     entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
 )
 """Whether the charger's web server answers, which it is set through and read by when it is not
 followed live."""
