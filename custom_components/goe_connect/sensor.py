@@ -206,6 +206,16 @@ MEASURED = (
         entity_registry_enabled_default=False,
         value=lambda reading: reading.state.restarts,
     ),
+    GoeSensorDescription(
+        key="last_started",
+        translation_key="last_started",
+        # Home Assistant holds the moment still while it only drifts, as two clocks do.
+        device_class=SensorDeviceClass.UPTIME,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value=lambda reading: None if (uptime := reading.state.uptime) is None
+        else dt_util.utcnow() - uptime,
+    ),
 )
 
 

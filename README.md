@@ -148,6 +148,7 @@ Some of them need a word:
 | Entity | What it is |
 |---|---|
 | Temperature 1, 2, … | The charger's own temperature sensors |
+| Last started | When the charger last started, by how long it says it has run. Home Assistant shows how long ago that is. A difference of up to a minute is taken for the two clocks drifting apart, and does not change it |
 | Sync clock from the internet | Lets the charger set its clock from its time server now. It needs the internet. For a charger without it there is *Set the clock to Home Assistant's* |
 | Clock last synchronised | When the charger was last seen to set its clock from a time server, which it does once an hour with *Time from the internet* on. It says so for part of a second only, so one can be missed, and it is seldom seen while the charger is asked and not followed. Kept over a restart. |
 | Clock deviation | How many seconds the charger's clock is ahead of Home Assistant's, below 0 when it is behind. It is asked for once a minute. The charger plans the cheap hours by its own clock. |

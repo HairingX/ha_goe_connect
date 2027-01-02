@@ -440,6 +440,9 @@
       "restarts": {
         "name": "Restarts"
       },
+      "last_started": {
+        "name": "Last started"
+      },
       "connection": {
         "name": "Connection",
         "state": {
