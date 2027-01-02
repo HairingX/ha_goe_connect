@@ -370,7 +370,8 @@ charger then has. If the charger refuses or does not change within 5 seconds, yo
 - go-e's controller, chargers that only go-e's cloud can reach, and chargers before V3 are not supported.
 - go-e does not document the live connection. It is built on what other projects have found, and
   is in use on one real charger, a go-eCharger_V5 with firmware 59.4.
-- *Country* and its limit can be seen and not set: the form the charger wants a country in is not known.
+- *Country* and its limit can be seen and not set: go-e's app sets the limits of the grid along with the
+  country, and which, go-e does not say. Choose the country in go-e's app.
   They are only there while the charger is followed live.
 - Several live connections at once are reported to trouble a charger: go-e's app holds one while it
   is open, and another integration for the same charger may hold one too. If the charger or the app
