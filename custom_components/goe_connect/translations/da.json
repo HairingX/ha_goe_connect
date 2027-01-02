@@ -440,6 +440,9 @@
       "restarts": {
         "name": "Genstarter"
       },
+      "last_started": {
+        "name": "Sidst startet"
+      },
       "connection": {
         "name": "Forbindelse",
         "state": {

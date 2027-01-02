@@ -121,6 +121,9 @@
       "restarts": {
         "default": "mdi:restart"
       },
+      "last_started": {
+        "default": "mdi:clock-start"
+      },
       "connection": {
         "default": "mdi:broadcast",
         "state": {

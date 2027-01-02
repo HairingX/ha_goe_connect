@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import cast
 
 import pytest
@@ -14,9 +14,10 @@ from homeassistant.const import CONF_HOST, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.goe_connect.const import DOMAIN
+from custom_components.goe_connect.const import DEFAULT_UPDATE_INTERVAL, DOMAIN
 
 from .conftest import SERIAL, Later, state
 
@@ -28,10 +29,19 @@ def shown_clock(hass: HomeAssistant) -> str:
     return shown
 
 
+def shown_start(hass: HomeAssistant, charger: SimulatedCharger) -> str:
+    """When the simulated charger started, by its own count of how long it has run."""
+    shown = state(hass, "sensor.charger_last_started").state
+    ran = timedelta(milliseconds=cast(int, charger.values["rbt"]))
+    assert abs(dt_util.utcnow() - ran - datetime.fromisoformat(shown)) <= timedelta(seconds=5)
+    return shown
+
+
 
 @pytest.mark.usefixtures("every_entity_enabled")
 async def test_everything_a_waiting_charger_shows(
-    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger,
 ) -> None:
     details = {f"{SERIAL}_{detail.name}" for detail in DETAILS}
     shown = {found.entity_id.removeprefix("sensor.charger_"): state(hass, found.entity_id).state
@@ -57,6 +67,7 @@ async def test_everything_a_waiting_charger_shows(
         "frequency": "50.00899887",
         "signal_strength": "-47",
         "restarts": "21",
+        "last_started": shown_start(hass, charger),
         "connection": "polling",
         "clock_last_synchronised": STATE_UNKNOWN,
         "clock_deviation": shown_clock(hass),
@@ -215,6 +226,29 @@ async def test_a_moment_stays_the_same_while_the_charger_speaks_of_the_same(
     charger.values["lbp"] = None
     await later()
     assert state(hass, pressed).state == STATE_UNKNOWN
+
+
+@pytest.mark.usefixtures("every_entity_enabled")
+async def test_the_last_start_stays_until_the_charger_starts_again(
+    hass: HomeAssistant, config_entry: MockConfigEntry, loaded: MockConfigEntry,
+    charger: SimulatedCharger, later: Later,
+) -> None:
+    started = "sensor.charger_last_started"
+    first = state(hass, started)
+    assert first.attributes["device_class"] == "uptime"
+    passed = (DEFAULT_UPDATE_INTERVAL + 1) * 1000
+    # The charger's clock runs apart from Home Assistant's, to both sides.
+    for drift in (900, -2_000, 20_000, -25_000):
+        charger.values["rbt"] = cast(int, charger.values["rbt"]) + passed + drift
+        await later()
+        assert state(hass, started).state == first.state
+    charger.values["rbt"] = 4_000
+    await later()
+    again = datetime.fromisoformat(state(hass, started).state)
+    assert abs((dt_util.utcnow() - again).total_seconds() - 4) <= 1
+    charger.values["rbt"] = None
+    await later()
+    assert state(hass, started).state == STATE_UNKNOWN
 
 
 @pytest.mark.usefixtures("every_entity_enabled")
